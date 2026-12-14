@@ -63,7 +63,7 @@ export function setupHud() {
     <div id="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Drive</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>M</kbd> Map</span></div>
     <div id="outings"><button id="trail">${icon('trail')}4×4 Trail</button><button id="beach">${icon('wave')}Beach day</button><button id="daily">${icon('timer')}Daily run</button></div>
     <button id="journal" title="Trip journal & gear (J)">${icon('book')}<span id="rank"></span></button>
-    <div id="touch"><div>${['left', 'right', 'down', 'up'].map((k) => `<button data-drive="${k}">${icon(k)}</button>`).join('')}</div></div>
+    <div id="touch"><div>${Object.entries({left:'Steer left',right:'Steer right',down:'Brake and reverse',up:'Accelerate'}).map(([k,label]) => `<button type="button" aria-label="${label}" data-drive="${k}">${icon(k)}</button>`).join('')}</div></div>
   </div>
   <div id="panel" hidden></div><div id="toast" role="status"></div>`,
   )

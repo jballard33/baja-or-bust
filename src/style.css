@@ -25,6 +25,7 @@ body {
   margin: 0;
   overflow: hidden;
   background: var(--ink);
+  -webkit-user-select: none;
   user-select: none;
   touch-action: none;
 }
@@ -496,7 +497,8 @@ kbd:last-of-type {
     position: absolute;
     bottom: 18px;
     width: 100%;
-    padding-inline: var(--pad);
+    padding-left: max(var(--pad), env(safe-area-inset-left));
+    padding-right: max(var(--pad), env(safe-area-inset-right));
   }
   #touch div {
     display: flex;
@@ -517,7 +519,8 @@ kbd:last-of-type {
     background: #f8b52cdd;
     color: #182f34;
   }
-  #touch button:active {
+  #touch button:active,
+  #touch button.held {
     background: #ffefcf;
     color: #12272c;
   }

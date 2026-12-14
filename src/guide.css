@@ -247,7 +247,7 @@
     white-space: nowrap;
   }
   #journal {
-    max-width: 142px;
+    max-width: 48vw;
     line-height: 1;
   }
 }
@@ -325,5 +325,42 @@
   #panel[data-mode='graduate'] .action,
   #panel[data-mode='briefing'] .action {
     min-height: 42px;
+  }
+}
+
+/* Suppress long-press gestures only where the game consumes the contact. */
+#touch,
+#view,
+.field-controls,
+[data-drive],
+[data-drive] * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: none;
+}
+[data-drive] * {
+  pointer-events: none;
+}
+[data-drive].held {
+  transform: scale(0.96);
+  box-shadow: 0 0 0 2px var(--amber);
+}
+.field-controls [data-drive].held {
+  background: #e4ebcc;
+  color: var(--ink);
+}
+@media (max-width: 760px), (any-pointer: coarse) {
+  :root {
+    --control-inset: max(0px, env(safe-area-inset-bottom) - 9px);
+  }
+  #touch,
+  #map,
+  #dash,
+  #journal,
+  #snapshot,
+  .field-bottom {
+    margin-bottom: var(--control-inset);
   }
 }

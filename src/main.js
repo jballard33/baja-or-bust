@@ -1,6 +1,7 @@
 import './style.css'
 import './field.css'
 import './guide.css'
+import { createControls, bindTouchControls } from './controls.js'
 import { origin, approach, kilometerEnd } from './geography.js'
 import { driveStamp, stamps, instruction, nextStamp } from './passport.js'
 import {kitchenSession} from './kitchen.js'
@@ -72,7 +73,8 @@ let muted = read('baja.muted', false),
   toastTimer,
   lastSave = 0,
   surfTube = 0
-const input = {left:false,right:false,forward:false,back:false,brake:false}
+const controls = createControls()
+const { input, clear: clearKeys } = controls
 const panel = el('panel')
 let samples = [],
   opponent = [],
@@ -94,13 +96,6 @@ function toast(message) {
   el('toast').classList.add('on')
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => el('toast').classList.remove('on'), 2300)
-}
-const taps=new Set(), releases=new Set()
-function press(k){input[k]=true;taps.add(k);releases.delete(k)}
-function release(k){if(taps.has(k)&&mini)releases.add(k);else input[k]=false}
-function clearKeys() {
-  taps.clear();releases.clear()
-  for (const k in input) input[k] = false
 }
 function switchState(next) {
   mini?.dispose?.()
@@ -837,7 +832,7 @@ window.addEventListener('keydown', (e) => {
   unlock()
   if (keys[e.code]) {
     e.preventDefault()
-    if(!e.repeat && (state==='drive'||mini))press(keys[e.code])
+    if (!e.repeat && (state==='drive' || mini)) controls.press(e.code, keys[e.code])
   }
   if (e.repeat) return
   if (e.code === 'Enter' && !e.target.closest?.('button')) {
@@ -871,17 +866,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR' && state === 'crawl') actions.crawlwinch()
 })
 window.addEventListener('keyup', (e) => {
-  if (keys[e.code]) release(keys[e.code])
+  if (keys[e.code]) controls.release(e.code)
 })
-document.addEventListener('pointerdown', (e) => {
-  unlock()
-  const b = e.target.closest('[data-drive]')
-  if (!b) return
-  const key = { up: 'forward', down: 'back' }[b.dataset.drive] || b.dataset.drive
-  b.setPointerCapture(e.pointerId)
-  press(key)
-  b.onlostpointercapture = () => release(key)
-})
+document.addEventListener('pointerdown', unlock)
+bindTouchControls(controls)
 window.addEventListener('blur', () => {
   clearKeys()
   if (state==='overnight'||state === 'drive' && (p.speed || (started && p.date))) pause()
@@ -996,9 +984,7 @@ function loop(now) {
       }
     }
   }
-  taps.clear()
-  for(const k of releases)input[k]=false
-  releases.clear()
+  controls.endFrame()
   if(state!=='surf'&&state!=='cook'&&state!=='crawl'&&
     now - worldTime >=
     (state==='overnight'||state === 'drive' && (p.speed || input.forward || input.back) ? 0 : state === 'drive' ? 30 : 65)
