@@ -8,6 +8,8 @@ Open [dist/index.html](dist/index.html) in a browser after building. The first v
 
 Press **M** or tap the map to open the route and road passport. Each of 23 locations offers a lane, speed or photo challenge. Aim for the marked lane and follow the speed target. Brake to a stop in a turquoise box to unlock its postcard. Reverse and approach again to retry a missed gate. Chain successes for up to 4× points. Five stamps in a trip earn two permanent gear credits.
 
+Tap **Try the Jeep** above the speedometer while stopped. Drag to rotate the Wrangler, then choose **Drive the Jeep** to keep it for your trip or **Rock crawl** to try it at Cataviña without changing your saved rig. A link ending in `?rig=wrangler` opens this preview directly. The Sprinter is the default. Both starters are free, including on older saves. Press **J → Rig** to switch back or unlock other vehicles.
+
 Use the pause menu to jump into **Last Light**, **Beach day**, **4×4 Trail** or **Daily run**.
 
 ## Last Light at Rosarito
@@ -34,8 +36,8 @@ Press **R** or tap **Retry same set** for another shot at the same gates and swe
 | R on the rock trail | Winch the rig out for a three-second penalty |
 | Drag / scroll | Orbit / zoom |
 | M | Real Baja California peninsula map & supplies |
-| J | Trip journal, gear upgrades & Sprinter paint finishes |
-| Esc or P | Pause, change steering assist, or recover the van |
+| J | Trip journal, rig selection, gear upgrades & paint finishes |
+| Esc or P | Pause, change steering assist, or recover the rig |
 
 Touch controls appear on smaller screens and touch devices. Tap the minimap to open the route. Sound starts after the first interaction.
 
@@ -49,7 +51,7 @@ Open the pause menu or route map to export a PNG postcard. Trips and personal be
 
 Use Node 22.12 or newer. Run `npm ci`, then `npm run dev`. Run `npm test` for deterministic gameplay and replay checks. Run `npm run build` to produce the self-contained HTML file. It can be hosted directly on a static site.
 
-The world is procedural and the road is compressed for play. Features three original 3D overland rigs (Baja Sprinter 4×4, Sierra Tacoma Overland, and ’76 Baja Bronco 4×4). Third-party licenses for Three.js and fonts are embedded in the built HTML.
+The world is procedural and the road is compressed for play. Choose from four modeled rigs including the Baja Sprinter 4×4, Jeep Wrangler JL, Sierra Tacoma Overland and ’76 Baja Bronco 4×4. Third-party licenses for Three.js and fonts are embedded in the built HTML.
 
 
 ## Route and data

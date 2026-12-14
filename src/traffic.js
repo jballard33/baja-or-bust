@@ -186,8 +186,8 @@ export function createTraffic(scene, disc) {
   return {
     greet: flow.greet,
     reset: flow.reset,
-    update(p, dt, night) {
-      const active = flow.update(p, dt)
+    update(p, dt, night, hidden = false) {
+      const active = hidden ? [] : flow.update(p, dt)
       for (const id of Object.keys(fleet)) {
         const car = active.find((car) => car.id === id)
         if (car && car.s - p.s < 229) pool[id] ??= carModel(id)

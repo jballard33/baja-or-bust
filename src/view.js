@@ -5,7 +5,7 @@ import { createRig } from './rigs.js'
 import { createCattle } from './wildlife.js'
 import { createTraffic } from './traffic.js'
 import { road, angle, elevation, ground, cos, sin, clamp, abs } from './route.js'
-import {finishes} from './career.js'
+import { activeRig, finishes } from './career.js'
 import { surface, isNight } from './trip.js'
 import { softDisc, paint } from './textures.js'
 
@@ -56,6 +56,7 @@ export function createView(canvas, onTap) {
   let van = createRig('sprinter'),
     activeRigId = 'sprinter',
     gearSig = ''
+  const garage = new Map([[activeRigId, van]])
   const campScene = createCampsite(scene),
     cattle = createCattle(scene)
   scene.add(van.group)
@@ -353,7 +354,7 @@ export function createView(canvas, onTap) {
     },
     { passive: false },
   )
-  let contact
+  let contact, previewing = false, previewOrbit = 2.33
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || contact) return
     canvas.setPointerCapture(e.pointerId)
@@ -367,38 +368,51 @@ export function createView(canvas, onTap) {
   canvas.onlostpointercapture = (e) => {
     if (contact?.id !== e.pointerId) return
     contact = null
-    if (dragging) manual = 2.5
+    if (dragging && !previewing) manual = 2.5
     dragging = false
   }
   canvas.onpointermove = (e) => {
     if (contact?.id !== e.pointerId) return
     if (Math.hypot(e.clientX-contact.x, e.clientY-contact.y) > 8) dragging = true
     if (dragging) {
-      orbit += (e.clientX - dragX) * 0.005
+      if (previewing) previewOrbit -= (e.clientX - dragX) * 0.011
+      else orbit += (e.clientX - dragX) * 0.005
       dragX = e.clientX
     }
   }
-  function render(p, dt, mode, input, pitchState) {
+  function render(p, dt, mode, input, pitchState, sheet) {
     const { s, heading, speed } = p
-    const wantRig = p.date ? 'sprinter' : p.career?.rig || 'sprinter'
+    const wantRig = activeRig(p).id
+    const jeep = wantRig === 'wrangler'
+    if (sheet && !previewing) previewOrbit = 2.33
+    previewing = !!sheet
     if (wantRig !== activeRigId) {
       van.group.remove(beamGroup)
       scene.remove(van.group)
-      van = createRig(wantRig)
+      if (!garage.has(wantRig)) garage.set(wantRig, createRig(wantRig))
+      van = garage.get(wantRig)
       van.group.add(beamGroup)
       scene.add(van.group)
       activeRigId = wantRig
       paintIndex = -1
-      gearSig = ''
+      gearSig = null
+      blob.scale.z = jeep ? 0.77 : 1
+      for (const [side, beam, cone] of [[-1, leftBeam, leftCone], [1, rightBeam, rightCone]]) {
+        beam.position.set(side * (jeep ? 0.57 : 0.76), jeep ? 1.11 : 1.15, jeep ? -2.24 : -2.95)
+        cone.position.set(beam.position.x, 1.08, beam.position.z - 0.1)
+      }
+      roofBar.position.set(0, jeep ? 2.13 : 2.74, jeep ? -0.73 : -1.65)
     }
-    const color = p.date ? 0 : p.career?.paint || 0
+    const career = p.date || p.lastLight ? null : p.career
+    const color = career?.paint || 0
     if (color !== paintIndex) {
       van.repaint(finishes[color].colors)
       paintIndex = color
     }
-    const gSig = p.date ? '' : (p.career?.gear || []).join(',')
+    const gear = career?.gear ?? []
+    const gSig = gear.join(',')
     if (gSig !== gearSig) {
-      van.applyUpgrades?.(p.date ? [] : p.career?.gear || [])
+      van.applyUpgrades?.(gear)
       gearSig = gSig
     }
     const parked = p.atStop || p.finished
@@ -425,12 +439,13 @@ export function createView(canvas, onTap) {
       van.group.rotation.z+=pitchState.roll*.012
       van.group.rotation.x-=pitchState.pitch*.009
     }
-    campScene(van.group, parked && (p.stop % 2 === 0 || !!pitchState), time,pitchState)
+    if (van.occupant) van.occupant.visible = !parked && !previewing
+    campScene(van.group, !previewing && parked && (p.stop % 2 === 0 || !!pitchState), time,pitchState)
     blob.position.set(x, y + 0.018, z)
     blob.rotation.set(pitch, -heading, 0, 'YXZ')
     for (const light of van.brakeLights)
       light.material.emissiveIntensity = input.back || input.brake ? 2 : 0.27
-    for (const wheel of van.wheels) wheel.rotation.x -= (speed * dt) / 0.445
+    for (const wheel of van.wheels) wheel.rotation.x -= (speed * dt) / (van.wheelRadius ?? 0.445)
     for (const pivot of van.frontWheels) pivot.rotation.y = -p.steer * 0.39
     let count = 0
     for (const q of particles) {
@@ -457,7 +472,7 @@ export function createView(canvas, onTap) {
     }
     gates.children.forEach((pair, i) => {
       const ahead = -pair.position.z - s
-      pair.visible = ahead < 190 && ahead >= -11 && !p.atStop && !p.finished &&
+      pair.visible = !previewing && ahead < 190 && ahead >= -11 && !p.atStop && !p.finished &&
         (p.date || p.lastLight ? i >= p.gate : !p.practice && !p.stamps.includes(pair.userData.stamp))
     })
     if (dt === 0 || Math.abs(a - bearing) > 1.35) bearing = a
@@ -468,14 +483,14 @@ export function createView(canvas, onTap) {
         orbit += ((pitchState ? (pitchState.phase==='level'?.78:pitchState.phase==='fire'?.96:1.17) : camp ? a + arrivalYaw[p.stop] : !started ? 0.4 : view === 3 ? -0.57 : 0) - orbit) * ease(2.6)
     }
     const portrait = cam.aspect < 0.9,
-      hood = view === 2 && !camp
+      hood = view === 2 && !camp && !previewing
     const wide = view === 1 && !camp
     const offset = hood ? 0 : orbit * (portrait && !camp ? 0.64 : 1)
     const b = bearing - offset
     const dist = hood
       ? -2.45
-      : (wide ? 15.4 : 12.72) + (portrait ? 1.2 : 0) + v * 0.026 + (pitchState ? (pitchState.phase==='fire'?-1.6:1.66) : camp ? 3.6 : zoom)
-    const ht = hood ? 2.4 : wide ? 6.35 : (camp && !pitchState ? 6.3 : 4.6) + (camp ? 0 : zoom * 0.34) + clamp(v / 37) * 0.26
+      : (wide ? 15.4 : jeep && !camp ? 10.36 : 12.72) + (portrait ? 1.2 : 0) + v * 0.026 + (pitchState ? (pitchState.phase==='fire'?-1.6:1.66) : camp ? 3.6 : zoom)
+    const ht = hood ? 2.4 : wide ? 6.35 : (camp && !pitchState ? 6.3 : jeep && !camp ? 3.63 : 4.6) + (camp ? 0 : zoom * 0.34) + clamp(v / 37) * 0.26
     shake *= Math.exp(-dt * 6)
     const cx = x - sin(b) * dist,
       cz = z + cos(b) * dist
@@ -495,11 +510,21 @@ export function createView(canvas, onTap) {
         cam.rotation.x-=.216
       }
     }
-    if(mode==='paint'){
-      cam.rotation.y+=portrait?0:-.155
-      cam.rotation.x-=.092
-    }
     cam.fov = (portrait ? 65 : camp && !pitchState ? 61 : 54) + clamp(v / 39) * 6
+    if (previewing) {
+      // Centre the selected rig in the uncovered part of the canvas. On
+      // portrait screens the sheet sits below the car, otherwise beside it.
+      const w = canvas.clientWidth, h = canvas.clientHeight
+      const stacked = sheet.width > w * 0.65
+      const width = stacked ? w : sheet.left, height = stacked ? sheet.top : h
+      const scale = Math.min(width * 0.79 / (jeep ? 5.56 : 7.13), height * 0.65 / (jeep ? 3.42 : 4.51))
+      const yaw = heading + previewOrbit, radius = jeep ? 7.8 : 9.3
+      const focus = y + (jeep ? 1.04 : 1.38)
+      cam.position.set(x - sin(yaw)*radius, focus + radius*0.228, z + cos(yaw)*radius)
+      cam.lookAt(x, focus, z)
+      cam.fov = 2 * Math.atan(h / (2 * radius * scale)) * 180 / Math.PI
+      cam.setViewOffset(w, h, (w-width)/2, (h-height)/2, w, h)
+    } else if (cam.view?.enabled) cam.clearViewOffset()
     cam.updateProjectionMatrix()
     van.group.visible = !hood
     blob.visible = !hood
@@ -516,7 +541,7 @@ export function createView(canvas, onTap) {
     rightCone.scale.setScalar(highOn ? 1.25 : 0.85)
 
     cattle(p, time, nightActive)
-    traffic.update(p, mode === 'drive' ? dt : 0, nightActive)
+    traffic.update(p, mode === 'drive' ? dt : 0, nightActive, previewing)
     world(cam, s, time, duskLevel, x, nightLevel)
     renderer.render(scene, cam)
   }

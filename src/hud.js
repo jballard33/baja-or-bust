@@ -5,6 +5,7 @@ import {jobStatus, rankTitle} from './career.js'
 import { duration, isNight } from './trip.js'
 
 const paths = {
+  jeep:'M3 17v-7h18v7zM5 10l1-6h12l1 6M4 17v3h3v-3m10 0v3h3v-3M6 13.5h.4m11.2 0h.4M10 13v1m2-1v1m2-1v1',
   skillet:'M2 10h14q0 8-7 8T2 10zm14 0 6-4M6 7Q8 5 6 3m5 4q2-2 0-4',
   book:'M4 4q0-2 3-2h13v17H7q-3 0-3 3V4m0 17q0 1 3 1h13M9 7h7M9 11h4',
   pause: 'M8 5v14M16 5v14',
@@ -59,6 +60,7 @@ export function setupHud() {
     </div>
     <button id="map" title="Route map (M)" aria-label="Open route map"><canvas width="432" height="432" id="radar"></canvas><b>M</b></button>
     <button id="dash" title="Trip supplies" aria-label="Trip supplies"><canvas width="480" height="480" id="dial"></canvas></button>
+    <button id="jeep" hidden>${icon('jeep')}<span>Try the Jeep</span></button>
     <button id="snapshot" hidden>${icon('camera')} Save postcard</button>
     <button aria-label="Open road passport" id="road-task" hidden><span id="task-mark"></span><span><strong id="task-place"></strong><small id="task-brief"></small></span><b id="task-range"></b></button>
     <div id="lesson" hidden>
@@ -74,7 +76,7 @@ export function setupHud() {
     </div>
     <div id="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Drive</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span id="honk-key"><kbd>B</kbd> Honk</span><span><kbd>C</kbd> Camera</span><span><kbd>M</kbd> Map</span></div>
     <div id="outings"><button id="light">${icon('sun')}Last Light</button><button id="trail">${icon('trail')}4×4 Trail</button><button id="beach">${icon('wave')}Beach day</button><button id="daily">${icon('timer')}Daily run</button><button id="compete">${icon('trophy')}Ranks</button></div>
-    <button id="journal" title="Trip journal & gear (J)">${icon('book')}<span id="rank"></span></button>
+    <button id="journal" title="Trip journal, rigs & gear (J)" aria-label="Trip journal, rigs and gear">${icon('book')}<span id="rank"></span></button>
     <div id="touch"><div>${Object.entries({left:'Steer left',right:'Steer right',down:'Brake and reverse',up:'Accelerate'}).map(([k,label]) => `<button type="button" aria-label="${label}" data-drive="${k}">${icon(k)}</button>`).join('')}</div></div>
   </div>
   <div id="panel" hidden></div><div id="toast" role="status"></div>`,
@@ -291,6 +293,12 @@ export function hud(p, ghostInfo = null) {
     el('road-task').classList.toggle('photo-task',photo)
   }
   el('journal').hidden=!!p.date || learning
+  const jeep = el('jeep')
+  jeep.hidden = !!p.date || !!p.practice || Math.abs(p.speed) > 0.2
+  if (!jeep.hidden) {
+    const label = p.career?.rig === 'wrangler' ? 'Jeep 4×4' : 'Try the Jeep'
+    if (jeep.lastElementChild.textContent !== label) jeep.lastElementChild.textContent = label
+  }
   if(!p.date)el('rank').textContent=rankTitle(p)+' · Lv '+(1+Math.floor(p.career.xp/400))
   const ghostHud = el('ghost-hud')
   if (ghostHud) {

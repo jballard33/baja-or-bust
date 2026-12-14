@@ -27,6 +27,8 @@ export function createCampsite(scene) {
   box(2.12, 0.043, 3.7, 0xe6bb77, 2.04, 2.668, 0.25, 0, 0, -0.139)
   for (const z of [-1.51, 2.01]) {
     box(2.1, 0.055, 0.07, steel, 2.03, 2.62, z, 0, 0, -0.139)
+    // The inner legs support the canopy beside an open-top rig.
+    tube(0.026, 2.74, steel, 1.24, 1.38, z)
     tube(0.026, 2.53, steel, 3.08, 1.29, z)
     tube(0.035, 1.04, 0xb2b4a7, 3.08, 0.54, z)
   }

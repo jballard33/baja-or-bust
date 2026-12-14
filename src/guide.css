@@ -264,10 +264,6 @@
   #waypoint {
     margin-top: 20px;
   }
-  #panel.guided .crawl-gauges {
-    top: 100px;
-    bottom: auto;
-  }
 }
 @media (max-width: 370px) {
   .toptools .tool,
@@ -320,6 +316,17 @@
   #task-range { font-size: 17px; padding-left: 6px }
   #outings { display: grid; grid-template-columns: 1fr 1fr; height: auto }
   #outings button { font-size: 13px; height: 32px }
+  /* Use the empty sixth spot beside Ranks in short landscape layouts. */
+  #hud:has(#outings:not([hidden])) #jeep {
+    top: calc(var(--pad) + 115px);
+    bottom: auto;
+    min-height: 32px;
+    width: 101px;
+    padding: 0 4px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  #hud:has(#lesson:not([hidden])) #jeep { left: var(--pad); right: auto }
 }
 @media (min-width: 480px) and (max-width: 545px) and (max-height: 520px) {
   .logo { font-size: 21px }

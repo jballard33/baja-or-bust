@@ -1,3 +1,4 @@
+import { rigSpec } from './rig-catalog.js'
 import { clamp, random, abs, sin, cos, angle, road, stops, dirt } from './route.js'
 import { herd, cowPosition } from './wildlife.js'
 export const dayCode = () => new Date().toISOString().slice(0, 10)
@@ -84,9 +85,9 @@ export function drive(p, input, dt, gates = []) {
     speed = abs(v),
     a = angle(p.s)
   const steer = (right ? 1 : 0) - (left ? 1 : 0)
-  const allTerrain = !p.date && p.career?.gear.includes('tires')
-  const rigId = !p.date ? p.career?.rig || 'sprinter' : 'sprinter'
-  const rigGrip = rigId === 'bronco' ? 0.14 : rigId === 'tacoma' ? 0.09 : 0
+  const career = p.date || p.lastLight ? null : p.career
+  const allTerrain = career?.gear.includes('tires')
+  const rigGrip = rigSpec(career?.rig).gripBonus
   const grip = sand
     ? clamp((allTerrain ? 0.59 : 0.46) + rigGrip, 0, 0.96)
     : gravel

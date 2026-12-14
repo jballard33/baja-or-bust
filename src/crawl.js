@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { canyon, gates, ground, heading, length, path, sand, section } from './crawl-track.js'
+import { rigSpec } from './rig-catalog.js'
 import { createRig } from './rigs.js'
 import { finishes } from './career.js'
 import { clamp } from './route.js'
@@ -7,11 +8,10 @@ import { softDisc } from './textures.js'
 
 const { sin, cos, abs, max, min, atan2, PI } = Math
 
-// Sprinter 4x4 contact footprint (meters).
-const HALF_TRACK = 0.88
-const HALF_WHEELBASE = 1.82
+// Retain the established contact patch and tuning for existing rigs.
+const standard = { halfTrack: 0.88, halfWheelbase: 1.82, clearance: 0.35, lowTorque: 1 }
 
-export function newCrawlState(tires = false) {
+export function newCrawlState(tires = false, rigId = 'sprinter') {
   const s = 0
   const x = path(0)
   const angle = heading(0)
@@ -25,6 +25,7 @@ export function newCrawlState(tires = false) {
     steer: 0,
     pitch: 0,
     roll: 0,
+    chassis: rigSpec(rigId).crawl ?? standard,
     lowRange: true, // Start in 4-LO for technical boulders
     tires,
     gate: 0,
@@ -40,29 +41,29 @@ export function newCrawlState(tires = false) {
     sandDepth: 0,
     scrapeCooldown: 0,
     sectionName: section(0),
-    hint: 'Cataviña Boulder Field · 4-LO engaged · ↑ ↓ ← → to crawl · Space toggles 4-LO / 4-HI',
+    hint: 'Hold ↑ to crawl · Aim between the flags',
     hintTimer: 3.5,
   }
 }
 
-export function sampleRig(x, s, angle) {
+export function sampleRig(x, s, angle, { halfTrack, halfWheelbase } = standard) {
   const fx = sin(angle),
     fs = cos(angle)
   const rx = cos(angle),
     rs = -sin(angle)
-  const fl = ground(x + fx * HALF_WHEELBASE - rx * HALF_TRACK, s + fs * HALF_WHEELBASE - rs * HALF_TRACK)
-  const fr = ground(x + fx * HALF_WHEELBASE + rx * HALF_TRACK, s + fs * HALF_WHEELBASE + rs * HALF_TRACK)
-  const rl = ground(x - fx * HALF_WHEELBASE - rx * HALF_TRACK, s - fs * HALF_WHEELBASE - rs * HALF_TRACK)
-  const rr = ground(x - fx * HALF_WHEELBASE + rx * HALF_TRACK, s - fs * HALF_WHEELBASE + rs * HALF_TRACK)
+  const fl = ground(x + fx * halfWheelbase - rx * halfTrack, s + fs * halfWheelbase - rs * halfTrack)
+  const fr = ground(x + fx * halfWheelbase + rx * halfTrack, s + fs * halfWheelbase + rs * halfTrack)
+  const rl = ground(x - fx * halfWheelbase - rx * halfTrack, s - fs * halfWheelbase - rs * halfTrack)
+  const rr = ground(x - fx * halfWheelbase + rx * halfTrack, s - fs * halfWheelbase + rs * halfTrack)
 
   // Sample ahead of front wheels to measure ledge/boulder step resistance.
   const aheadL = ground(
-    x + fx * (HALF_WHEELBASE + 0.52) - rx * HALF_TRACK,
-    s + fs * (HALF_WHEELBASE + 0.52) - rs * HALF_TRACK,
+    x + fx * (halfWheelbase + 0.52) - rx * halfTrack,
+    s + fs * (halfWheelbase + 0.52) - rs * halfTrack,
   )
   const aheadR = ground(
-    x + fx * (HALF_WHEELBASE + 0.52) + rx * HALF_TRACK,
-    s + fs * (HALF_WHEELBASE + 0.52) + rs * HALF_TRACK,
+    x + fx * (halfWheelbase + 0.52) + rx * halfTrack,
+    s + fs * (halfWheelbase + 0.52) + rs * halfTrack,
   )
   const stepSlope = max((aheadL - fl) / 0.52, (aheadR - fr) / 0.52)
 
@@ -78,8 +79,8 @@ export function sampleRig(x, s, angle) {
   const leftAvg = (fl + rl) * 0.5
   const rightAvg = (fr + rr) * 0.5
   const y = (frontAvg + rearAvg) * 0.5
-  const pitch = atan2(frontAvg - rearAvg, HALF_WHEELBASE * 2)
-  const roll = atan2(leftAvg - rightAvg, HALF_TRACK * 2)
+  const pitch = atan2(frontAvg - rearAvg, halfWheelbase * 2)
+  const roll = atan2(leftAvg - rightAvg, halfTrack * 2)
   return { y, pitch, roll, belly, stepSlope, fl, fr, rl, rr }
 }
 
@@ -92,7 +93,7 @@ export function stepCrawl(st, input, dt) {
   st.scrapeCooldown = max(0, st.scrapeCooldown - dt)
   st.hintTimer = max(0, st.hintTimer - dt)
 
-  const rig = sampleRig(st.x, st.s, st.angle)
+  const rig = sampleRig(st.x, st.s, st.angle, st.chassis)
   const steerCmd = (right ? 1 : 0) - (left ? 1 : 0)
   const ease = (rate) => 1 - Math.exp(-rate * dt)
   st.steer += (steerCmd - st.steer) * ease(steerCmd ? 7 : 11)
@@ -109,7 +110,7 @@ export function stepCrawl(st, input, dt) {
   const sandDrag = wash * (st.tires ? 2.3 : 3.85) * (st.lowRange ? 1.25 : 0.72)
 
   // 4-LO delivers massive crawl torque & wheel-bite; 4-HI delivers speed for sand washes.
-  const baseTorque = st.lowRange ? 8.8 + atBonus * 1.4 : 6.1 + atBonus * 0.9
+  const baseTorque = st.lowRange ? (8.8 + atBonus * 1.4) * st.chassis.lowTorque : 6.1 + atBonus * 0.9
   let traction = 1 - wash * (st.tires ? 0.14 : 0.28)
   if (!st.lowRange && rig.stepSlope > 0.36) traction *= 0.48 // Spin tires on ledges in 4-HI
   const thrust = baseTorque * traction
@@ -135,7 +136,7 @@ export function stepCrawl(st, input, dt) {
   st.slip += ((spinning ? 1 : 0) - st.slip) * ease(6)
   if (spinning && st.hintTimer <= 0) {
     if (!st.lowRange && rig.stepSlope > 0.35) {
-      st.hint = 'Spinning on the ledge — tap Space for 4-LO!'
+      st.hint = 'Wheels spinning · Shift to 4-LO'
       st.hintTimer = 2.2
     } else if (st.lowRange && wash > 0.42) {
       st.hint = 'Soft sand wash — switch to 4-HI for momentum!'
@@ -144,7 +145,7 @@ export function stepCrawl(st, input, dt) {
   }
 
   // Underbody skid-plate / belly clearance check (frame-rate independent drag).
-  const clearance = st.tires ? 0.44 : 0.35
+  const clearance = st.chassis.clearance + (st.tires ? 0.09 : 0)
   const intrusion = rig.belly - (rig.y + clearance)
   let event = null
   if (intrusion > 0.05) {
@@ -159,7 +160,7 @@ export function stepCrawl(st, input, dt) {
       st.scrapes++
       st.integrity = max(15, st.integrity - Math.round(4 + severity * 8))
       st.scrapeCooldown = 1.15
-      st.hint = 'Skid plate scrape! Steer a tire over the rock or take the lower shoulder'
+      st.hint = 'Scrape! Put a tire on the rock or go around'
       st.hintTimer = 2.4
       event = 'scrape'
     }
@@ -193,7 +194,7 @@ export function stepCrawl(st, input, dt) {
   }
 
   // Prevent climbing sheer vertical boulder cliffs (> 0.92m step in 0.5m).
-  const nextRig = sampleRig(nextX, nextS, st.angle)
+  const nextRig = sampleRig(nextX, nextS, st.angle, st.chassis)
   if (nextRig.y - rig.y > 0.58 && st.speed > 0) {
     st.speed = -0.35
     if (st.scrapeCooldown <= 0) {
@@ -215,13 +216,13 @@ export function stepCrawl(st, input, dt) {
   if (currentSec !== st.sectionName) {
     st.sectionName = currentSec
     if (currentSec.includes('Widowmaker')) {
-      st.hint = 'The Widowmaker · Keep 4-LO engaged for engine braking down the granite ledges'
+      st.hint = 'Stay in 4-LO for engine braking on the descent'
       st.hintTimer = 3.2
     } else if (currentSec.includes('Oasis')) {
-      st.hint = 'Santa María Palm Oasis · Tap Space for 4-HI across the soft arroyo sand!'
+      st.hint = 'Use 4-HI to keep moving in soft sand'
       st.hintTimer = 3.2
     } else if (currentSec.includes('Ruins')) {
-      st.hint = 'Misión Santa María (1767) · Switch back to 4-LO for the final granite steps!'
+      st.hint = 'Use 4-LO for the final granite steps'
       st.hintTimer = 3.2
     }
   }
@@ -285,7 +286,7 @@ export function crawlSession({ renderer, rigId = 'sprinter', gear = [], paintInd
   )
   scene.add(blob)
 
-  const st = newCrawlState(tires)
+  const st = newCrawlState(tires, rigId)
   let time = 0,
     camMode = 0, // 0: Chase, 1: Spotter (wheel view), 2: High Line
     shake = 0,
@@ -356,9 +357,13 @@ export function crawlSession({ renderer, rigId = 'sprinter', gear = [], paintInd
     }
 
     shake *= Math.exp(-dt * 7)
-    // Position & articulate Sprinter on the boulders.
+    // Position the body on the suspension plane, then flex the axles.
     van.group.position.set(st.x, st.y + 0.05, -st.s)
     van.group.rotation.set(st.pitch, -st.angle, -st.roll, 'YXZ')
+    if (van.articulate) {
+      const { fl, fr, rl, rr } = sampleRig(st.x, st.s, st.angle, st.chassis)
+      van.articulate([fl, fr, rl, rr], van.group.position.y, st.pitch, st.roll)
+    }
     blob.position.set(st.x, st.y + 0.04, -st.s)
     blob.rotation.set(st.pitch, -st.angle, -st.roll, 'YXZ')
 
@@ -366,7 +371,7 @@ export function crawlSession({ renderer, rigId = 'sprinter', gear = [], paintInd
       light.material.emissiveIntensity = input.back ? 2 : 0.27
     }
     const wheelSpin = st.speed + (st.slip > 0.3 ? 3.5 * st.slip : 0)
-    for (const w of van.wheels) w.rotation.x -= (wheelSpin * dt) / 0.445
+    for (const w of van.wheels) w.rotation.x -= (wheelSpin * dt) / (van.wheelRadius ?? 0.445)
     for (const p of van.frontWheels) p.rotation.y = -st.steer * 0.48
 
     // Camera framing tailored to rock crawling.

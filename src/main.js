@@ -7,6 +7,7 @@ import { driveStamp, stamps, instruction, nextStamp } from './passport.js'
 import {kitchenSession} from './kitchen.js'
 import {campingSession} from './camping.js'
 import {crawlSession} from './crawl.js'
+import { wrangler } from './rig-catalog.js'
 import {drawBajaMap,realKm,formatCoords,bajaCoords} from './baja-map.js'
 import {expedition,forecast,goals,gear,equipped,knowsShrimp,purchase,level,rankTitle,recordStreak,reward,finishes,choosePaint,rigCatalog,activeRig,ownsRig,selectOrUnlockRig,jobOffer,acceptJob,settleJob} from './career.js'
 import { setupHud, hud, el, icon, surfControls } from './hud.js'
@@ -77,6 +78,7 @@ function load() {
   return trip
 }
 let p = load(),
+  previewTrip = null,
   state = '',
   gates = [],
   mini = null,
@@ -171,6 +173,7 @@ function honk() {
   greeting(words[reply], earned ? 1900 : 920, badge)
 }
 function switchState(next) {
+  previewTrip = null
   mini?.dispose?.()
   mini=null
   state=next
@@ -268,6 +271,7 @@ function passport() {
     button('journal','Goals & gear','J',false,false,'book'))
 }
 function home() {
+  if (previewTrip && lesson === 'road') return resume()
   if(lesson) endGuide()
   if (p.incident) incident(p.incident)
   else if (p.finished) finish()
@@ -286,7 +290,7 @@ function pause() {
       (!p.date ? button('light','Last Light at Rosarito','Drive + surf',false,false,'sun') : '') +
       (!p.date ? button('guide','Play quick tutorial','≈ 30 sec',false,false,'flag') : '') +
       button('map', 'Baja map & supplies', 'M', false, false, 'map') +
-      (!p.date?button('journal','Trip journal & gear','J',false,false,'book')+button('trail','Misión Santa María 4×4','Cataviña crawl',false,false,'trail')+button('nightrun',isNight(p)?'Skip to sunrise':'Drive at night (Mex-1)',isNight(p)?'Safe':'Watch for cattle',false,false,'moon')+button('beach','Beach day','Free play',false,false,'wave'):'')+
+      (!p.date?button('journal','Trip journal, rigs & gear','J',false,false,'book')+button('trail','Misión Santa María 4×4','Cataviña crawl',false,false,'trail')+button('nightrun',isNight(p)?'Skip to sunrise':'Drive at night (Mex-1)',isNight(p)?'Safe':'Watch for cattle',false,false,'moon')+button('beach','Beach day','Free play',false,false,'wave'):'')+
       (p.date
         ? button('race', 'Restart sprint') + button('tour', 'Back to road trip')
         : button('daily', 'Daily run', 'Race a friend', false, false, 'timer') +
@@ -304,7 +308,7 @@ function help() {
     'help',
     'Driving controls',
     'Behind the wheel',
-    `<p>Hold ↑ to accelerate. Steer with ← and →. Hold ↓ to brake, then reverse. Space is the handbrake on the highway and toggles 4-LO / 4-HI on the Misión Santa María 4×4 trail. WASD also works.</p><p>Tap C to switch views (including Spotter wheel view on the 4×4 trail), or drag to orbit the van and scroll to zoom. M opens the Baja peninsula map. J opens your road passport, goals, gear & paint. Esc pauses.</p><p>On touch screens, hold the arrow buttons. Tap the map or speedometer to see supplies. Tap the road or press B to honk. Get three kinds of replies to earn a gear credit.</p><p>The van parks automatically at each stop. Dirt and sand wear your tires faster. Low energy reduces acceleration. Choose light steering assist in the pause menu for more control through bends.</p>` +
+    `<p>Hold ↑ to accelerate. Steer with ← and →. Hold ↓ to brake, then reverse. Space is the handbrake on the highway and toggles 4-LO / 4-HI on the Misión Santa María 4×4 trail. WASD also works.</p><p>Tap C to switch views (including Spotter wheel view on the 4×4 trail), or drag to orbit your rig and scroll to zoom. M opens the Baja peninsula map. Press J and choose Rig to change vehicles, or tap Try the Jeep while stopped. Esc pauses.</p><p>On touch screens, hold the arrow buttons. Tap the map or speedometer to see supplies. Tap the road or press B to honk. Get three kinds of replies to earn a gear credit.</p><p>Your rig parks automatically at each stop. Dirt and sand wear your tires faster. Low energy reduces acceleration. Choose light steering assist in the pause menu for more control through bends.</p>` +
       button('pause', 'Back to pause', '', true),
   )
 }
@@ -385,7 +389,7 @@ function incident(type) {
   const events = {
     flat: [
       'Flat tire',
-      'The van pulls to one side. Loose rock has punched a hole in a tire.',
+      'Your rig pulls to one side. Loose rock has punched a hole in a tire.',
       button('spare', 'Fit the spare', '15 min', true, !p.spare) +
         button('patch', 'Patch the tire', '45 min · −10 energy'),
     ],
@@ -471,6 +475,16 @@ function resolve(action) {
   save()
   home()
 }
+// Opening a shared Jeep link previews the rig without writing to the player's garage.
+function showJeep() {
+  sheet('paint', wrangler.name, icon('jeep') + 'Free rig · Drag to rotate',
+    `<p>${wrangler.perk}</p>` +
+    button('drivejeep', 'Drive the Jeep', p.atStop ? 'Back to camp' : 'Road trip', true, false, 'jeep') +
+    button('trailjeep', 'Rock crawl', 'Cataviña · 10 gates', false, false, 'trail') +
+    button('rig', 'See all rigs', 'Garage', false, false, 'book'))
+  panel.querySelector('.sheet').classList.add('test-drive')
+  previewTrip = { ...p, career: { ...p.career, rig: wrangler.id } }
+}
 function journal(tab='goals'){
   if(p.date||p.practice)return
   const c=p.career
@@ -479,12 +493,12 @@ function journal(tab='goals'){
   const content={
     goals:()=>button('passport','Road passport',p.stamps.length+' / '+stamps.length,false,false,'flag')+'<p>Complete each goal once per trip to earn permanent gear. Goals get tougher on later trips.</p>'+goals(p).map(g=>`<div class="mission ${g.done?'achieved':''}"><b>${g.done?'✓':'+'+g.credits}</b><div>${g.name}<small>${g.text}</small></div></div>`).join(''),
     gear:()=>'<p>Gear stays equipped on future road trips and mounts visibly on your rig. The daily sprint always uses the stock rig.</p>'+gear.map(g=>`<div class="mission"><div>${g.name}<small>${g.description}</small></div><button data-buy="${g.id}" ${equipped(p,g.id)||c.credits<g.cost?'disabled':''}>${equipped(p,g.id)?'Fitted':g.cost+' credits'}</button></div>`).join(''),
-    rig:()=>'<p>Unlock and drive three distinct 3D Baja overland rigs. Preview updates live behind the panel.</p><div class="paint-list">'+rigCatalog.map(r=>{
+    rig:()=>'<p>Choose a rig. Drag it to look around.</p><div class="paint-list">'+rigCatalog.map(r=>{
       const owned=ownsRig(p,r.id), active=(c.rig||'sprinter')===r.id, canUnlock=lv>=r.level||c.credits>=r.cost
       const label=active?'Driving':owned?'Drive':lv>=r.level?'Unlock (Free)':r.cost+' cr / Lv '+r.level
       return `<div class="paint-row ${active?'active':''}"><div><strong>${r.name}</strong><small>${r.perk}</small></div><button data-rig="${r.id}" ${active||(!owned&&!canUnlock)?'disabled':''}>${label}</button></div>`
     }).join('')+'</div>',
-    paint:()=>'<p>Unlock custom Baja overland paint finishes as you level up. Preview updates live on your rig.</p><div class="paint-list">'+finishes.map((f,i)=>{
+    paint:()=>'<p>Level up to unlock more paint. Drag your rig to look around.</p><div class="paint-list">'+finishes.map((f,i)=>{
       const active=(c.paint||0)===i, locked=lv<f.level
       return `<div class="paint-row ${active?'active':''}"><div class="swatches">${f.colors.slice(0,3).map(col=>`<i style="background:${col}"></i>`).join('')}</div><div>${f.name}<small>${locked?'Unlocks at Level '+f.level:'Level '+f.level+' finish'}</small></div><button data-paint="${i}" ${active||locked?'disabled':''}>${active?'Applied':locked?'Locked':'Apply'}</button></div>`
     }).join('')+'</div>',
@@ -503,21 +517,22 @@ function beach(){
   view.reset(p)
   camp()
 }
-function crawl(standalone=false, training=false){
+function crawl(standalone=false, training=false, practiceRig){
   if(standalone){
     save()
     p=expedition(p,true)
+    if (practiceRig) p.career.rig = practiceRig
     p.stop=2
     p.s=stops[p.stop].s
     park(p)
     view.reset(p)
   }
-  fullScreen('crawl',`<div class="field-title"><div class="tag">${icon('trail')} Misión Santa María · Cataviña 4×4</div><h1 id="crawl-gates">0/10 gates</h1><span id="crawl-stats">Cataviña Boulder Field · 0:00.00</span></div>
+  fullScreen('crawl',`<div class="field-title"><div class="tag">${icon('trail')} Misión Santa María · Cataviña 4×4</div><h1 id="crawl-gates">0/10 gates</h1><span id="crawl-stats">Cataviña Boulder Field · 0:00.00</span><div id="crawl-tip"></div></div>
     <div class="crawl-gauges">
       <div class="crawl-card low" id="crawl-gear-card"><span>Transfer case</span><strong id="crawl-gear">4-LO</strong><span id="crawl-speed">0 km/h</span></div>
       <div class="crawl-card" id="crawl-hull-card"><span>Skid plate</span><strong id="crawl-hull">100%</strong><div class="crawl-angles"><span id="crawl-pitch">P 0°</span><span id="crawl-roll">R 0°</span></div></div>
     </div>
-    <div class="field-bottom"><div class="field-hint" id="crawl-tip">4-LO engaged · Pick clean boulder lines with ↑ ↓ ← →</div>
+    <div class="field-bottom">
     <div class="field-controls">
       <button data-drive="left" aria-label="Steer left">${icon('left')}</button>
       <button data-drive="right" aria-label="Steer right">${icon('right')}</button>
@@ -538,7 +553,7 @@ function crawl(standalone=false, training=false){
     quit.setAttribute('aria-label','Skip to sharing')
     quit.title='Skip to sharing'
   }
-  mini=crawlSession({renderer:view.renderer,rigId:p.career?.rig||'sprinter',gear:p.career?.gear||[],paintIndex:p.career?.paint||0,tires:equipped(p,'tires'),cue,done:r=>{
+  mini=crawlSession({renderer:view.renderer,rigId:activeRig(p).id,gear:p.career?.gear||[],paintIndex:p.career?.paint||0,tires:equipped(p,'tires'),cue,done:r=>{
     if (training) return shareLesson(r.hits>0)
     const note=reward(p,'crawl',r)
     p.score+=r.score
@@ -609,7 +624,7 @@ function cook(recipe='fish'){
 function pitch(){
   const wind=forecast(p).wind
   sheet('pitch','Pick a spot',icon('tent')+'Overnight · '+stops[p.stop].name,
-    '<p>Level the van and keep the kettle hot as the sun sets. Better camps restore more energy in the morning.</p>'+
+    '<p>Level your rig and keep the kettle hot as the sun sets. Better camps restore more energy in the morning.</p>'+
     button('hollow','Sheltered hollow','Uneven · '+Math.round(wind*.42)+' kt',true)+
     button('bluff','Ocean bluff','Flatter · '+wind+' kt')+
     button('close','Back to camp'))
@@ -794,6 +809,17 @@ function finish() {
 
 const actions = {
   close: home,
+  jeep: showJeep,
+  drivejeep() {
+    if (!selectOrUnlockRig(p, wrangler.id)) return
+    save()
+    cue('success')
+    home()
+  },
+  trailjeep() {
+    if (lesson) endGuide()
+    crawl(true, false, wrangler.id)
+  },
   light: lastLight,
   passport,
   guide:()=>startGuide(true),
@@ -1012,12 +1038,13 @@ function act(name) {
   if (state === 'light') return mini.action(name)
   if (state === 'incident') resolve(name)
   else {
-    if(lesson==='road' && ['map','journal','passport','pause','daily','trail','beach','compete'].includes(name)) endGuide()
+    if(lesson==='road' && ['map','journal','rig','passport','pause','daily','trail','beach','compete'].includes(name)) endGuide()
     actions[name]?.()
   }
 }
 for (const [id, name] of Object.entries({
   light: 'light',
+  jeep: 'jeep',
   snapshot:'photo','skip-guide':'skipguide','road-task':'passport',trail:'trail',beach:'beach',journal:'journal',map: 'map',
   waypoint: 'map',
   dash: 'map',
@@ -1087,7 +1114,8 @@ window.addEventListener('keydown', (e) => {
     else if(state==='graduate') skipGuide()
   }
   if (e.code === 'Escape' || e.code === 'KeyP') {
-    if (lesson) skipGuide()
+    if (previewTrip) home()
+    else if (lesson) skipGuide()
     else if (state === 'drive') pause()
     else if (!['incident', 'camp', 'finish'].includes(state)) home()
   }
@@ -1247,7 +1275,8 @@ function loop(now) {
     now - worldTime >=
     (state==='overnight'||state === 'drive' && (p.speed || input.forward || input.back) ? 0 : state === 'drive' ? 30 : 65)
   ) {
-    view.render(p, Math.min(0.13, (now - worldTime) / 1000), state, input,mini?.scene)
+    view.render(previewTrip ?? p, Math.min(0.13, (now - worldTime) / 1000), state, input, mini?.scene,
+      state === 'paint' ? panel.querySelector('.sheet').getBoundingClientRect() : null)
     worldTime = now
   }
   const vehicle = state === 'light' ? mini.rig : p
@@ -1295,6 +1324,7 @@ else {
   } else {
     home()
     if (!read(guideKey, false) && p.s===origin && state==='drive') startGuide()
+    if (params.get('rig') === wrangler.id && (state === 'drive' || state === 'camp')) showJeep()
     if (params.has('ll')) toast('Invalid Last Light challenge')
   }
 }

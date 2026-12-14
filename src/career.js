@@ -1,3 +1,4 @@
+import { rigCatalog, rigSpec, starterRigs } from './rig-catalog.js'
 import { origin } from './geography.js'
 import { stops, clamp, random, angle } from './route.js'
 import {newTrip} from './trip.js'
@@ -5,7 +6,7 @@ import {newTrip} from './trip.js'
 // One save contains the current trip and the driver's permanent logbook.
 // Practice outings and daily sprints never replace it.
 export function profile(){
-  return {xp:0,credits:0,gear:[],trips:0,places:[],dishes:[],bestRide:0,bestDish:0,bestCamp:0,bestTrip:0,bestCrawl:0,trails:0,nights:0,turns:0,meals:0,jobs:0,cowsDodged:0,cowsHit:0,paint:0,rig:'sprinter',ownedRigs:['sprinter'],streak:0,lastDay:''}
+  return {xp:0,credits:0,gear:[],trips:0,places:[],dishes:[],bestRide:0,bestDish:0,bestCamp:0,bestTrip:0,bestCrawl:0,trails:0,nights:0,turns:0,meals:0,jobs:0,cowsDodged:0,cowsHit:0,paint:0,rig:'sprinter',ownedRigs:[...starterRigs],streak:0,lastDay:''}
 }
 export function expedition(previous,practice=false){
   const p=newTrip()
@@ -180,28 +181,20 @@ export function choosePaint(p,index){
   return true
 }
 
-export const rigCatalog=[
-  {id:'sprinter',name:'Baja Sprinter 4×4',level:1,cost:0,gripBonus:0,crawlBonus:0,perk:'Balanced coastal cruiser & mobile surf camp.'},
-  {id:'tacoma',name:'Sierra Tacoma Overland',level:2,cost:2,gripBonus:0.1,crawlBonus:0.08,perk:'Wedge rooftop tent & snorkel · +10% dirt grip.'},
-  {id:'bronco',name:'’76 Baja Bronco 4×4',level:3,cost:4,gripBonus:0.16,crawlBonus:0.14,perk:'Vintage desert runner & KC lights · +16% off-road grip & crawl clearance.'},
-]
-export const activeRig=p=>rigCatalog.find(r=>r.id===(p?.career?.rig||'sprinter'))||rigCatalog[0]
-export const ownsRig=(p,id)=>id==='sprinter'||(p?.career?.ownedRigs||['sprinter']).includes(id)
+export { rigCatalog }
+export const activeRig = p => rigSpec(p?.date || p?.lastLight ? 'sprinter' : p?.career?.rig)
+// Zero-cost rigs are available even when the saved garage predates them.
+export const ownsRig = (p, id) =>
+  starterRigs.includes(id) || !!p?.career?.ownedRigs?.includes(id)
 export function selectOrUnlockRig(p,id){
   const spec=rigCatalog.find(r=>r.id===id)
-  if(!spec||p.practice||p.date)return false
-  p.career.ownedRigs=p.career.ownedRigs||['sprinter']
-  if(ownsRig(p,id)){
-    p.career.rig=id
-    return true
+  if (!spec || !p.career || p.practice || p.date || p.lastLight) return false
+  if (!ownsRig(p, id) && level(p) < spec.level) {
+    if (p.career.credits < spec.cost) return false
+    p.career.credits -= spec.cost
   }
-  if(level(p)<spec.level&&p.career.credits<spec.cost)return false
-  if(p.career.credits>=spec.cost&&level(p)<spec.level){
-    p.career.credits-=spec.cost
-  }else if(level(p)<spec.level){
-    return false
-  }
-  p.career.ownedRigs.push(id)
+  const garage = (p.career.ownedRigs ??= [...starterRigs])
+  if (!garage.includes(id)) garage.push(id)
   p.career.rig=id
   return true
 }

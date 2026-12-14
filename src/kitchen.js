@@ -309,7 +309,7 @@ export function kitchenSession({ root, cue, done, recipe = 'fish', upgraded = fa
   </header>
   <section class="k-picker" id="k-picker">
     <div class="k-pick-card">
-      <div class="k-pick-sub">Build your own Baja skillet from the Sprinter cooler</div>
+      <div class="k-pick-sub">Build your own Baja skillet from your trail cooler</div>
       <div class="k-group"><label>1. Catch / Protein</label><div class="k-chips" data-group="protein">
         ${PROTEINS.map((p) => `<button type="button" data-p="${p.id}" class="${p.id === selProtein ? 'on' : ''}" ${p.id === 'shrimp' && !allowShrimp ? 'disabled' : ''}><strong>${p.name}</strong><small>${p.id === 'shrimp' && !allowShrimp ? 'Unlock at 65% quality' : p.tag}</small></button>`).join('')}
       </div></div>

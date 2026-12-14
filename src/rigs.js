@@ -1,35 +1,7 @@
 import * as T from 'three'
 import { createVan } from './van.js'
-
-export const RIGS = [
-  {
-    id: 'sprinter',
-    name: 'Baja Sprinter 4×4',
-    level: 1,
-    cost: 0,
-    perk: 'Balanced highway cruiser & mobile surf camp',
-    gripBonus: 0,
-    crawlBonus: 0,
-  },
-  {
-    id: 'tacoma',
-    name: 'Sierra Tacoma Overland',
-    level: 2,
-    cost: 2,
-    perk: 'Wedge rooftop tent · +10% dirt grip & faster crawl torque',
-    gripBonus: 0.1,
-    crawlBonus: 0.08,
-  },
-  {
-    id: 'bronco',
-    name: '’76 Baja Bronco 4×4',
-    level: 3,
-    cost: 4,
-    perk: 'Vintage desert runner · +16% off-road grip & rock clearance',
-    gripBonus: 0.16,
-    crawlBonus: 0.14,
-  },
-]
+import { createWrangler } from './wrangler.js'
+export { rigCatalog as RIGS } from './rig-catalog.js'
 
 function makePlateTexture() {
   const c = document.createElement('canvas')
@@ -346,6 +318,7 @@ function createBronco() {
 }
 
 export function createRig(rigId = 'sprinter') {
+  if (rigId === 'wrangler') return createWrangler()
   if (rigId === 'tacoma') return createTacoma()
   if (rigId === 'bronco') return createBronco()
   const van = createVan()

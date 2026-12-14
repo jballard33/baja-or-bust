@@ -5,6 +5,21 @@
 #journal{position:absolute;bottom:calc(var(--pad) + clamp(149px,14.2vw,234px) + 8px);left:var(--pad);background:var(--glass);border:1px solid #fff3cf55;font-size:14px;height:34px}
 #journal:hover{color:var(--amber)}
 #journal svg{width:16px;color:var(--amber)}
+#jeep {
+  position: absolute;
+  right: var(--pad);
+  bottom: calc(var(--pad) + clamp(176px, 16.4vw, 266px) - 6px);
+  background: var(--amber);
+  color: var(--ink);
+  box-shadow: 0 3px 9px #17282c4a;
+  padding: 0 13px;
+  gap: 6px;
+  min-height: 38px;
+  border-radius: 24px;
+  font-size: 14px;
+}
+#jeep:hover { background: var(--paper) }
+#jeep svg { width: 21px }
 #hints kbd{font-family:system-ui,sans-serif;font-size:12px}
 .journal-tabs,.camp-links,.level-row,.break-report,.heat-row,.field-controls,.mission{display:flex;align-items:center;gap:10px}
 .camp-links .action{flex:1}
@@ -54,6 +69,7 @@ progress{height:12px;accent-color:var(--amber);max-width:48%}
 .dawn-title{position:absolute;left:50%;top:17%;transform:translateX(-50%) rotate(-4deg);font:clamp(42px,6vw,88px) 'Permanent Marker';text-shadow:0 4px 8px #1422278a;white-space:nowrap}
 @media(max-width:760px),(any-pointer:coarse){
   #journal{bottom:210px;height:30px;font-size:12px;padding:0 10px}
+  #jeep { bottom: calc(213px + var(--control-inset, 0px)); padding: 0 10px; font-size: 13px; min-height: 40px }
   .field-controls kbd{display:none}
   .field-controls button{padding:0 11px;font-size:14px;min-width:46px;height:52px;gap:3px}
   .field-controls{gap:6px}
@@ -66,15 +82,18 @@ progress{height:12px;accent-color:var(--amber);max-width:48%}
   .heat-row{gap:6px;font-size:12px}
   .heat-row progress{max-width:80px}
 }
-@media(max-width:600px){
+@media(max-width:620px){
   #outings{height:auto;flex-direction:column;border:0;align-items:end;background:none;box-shadow:none;backdrop-filter:none;gap:4px;padding:0}
   #outings button{height:31px;background:var(--glass);border:1px solid #fff3cf45;padding:0 9px}
+}
+@media(max-width:600px){
   .camp-info{top:100px;right:var(--pad)}
   .field-hint{max-width:94vw}
   #hints{display:none}
 }
 @media(max-height:520px){
   #journal{bottom:150px}
+  #jeep { bottom: calc(152px + var(--control-inset, 0px)); font-size: 13px; padding: 0 10px }
   .field-controls button{height:44px}
   .field-hint{font-size:13px;max-width:460px}
   .camp-info{font-size:12px;top:10px;right:60px}
@@ -93,6 +112,8 @@ progress{height:12px;accent-color:var(--amber);max-width:48%}
 .swatches i{display:block;width:14px;height:22px;border-radius:3px;border:1px solid #0004}
 .paint-row button{margin-left:auto;background:var(--amber);color:var(--ink);border-radius:6px;padding:8px 11px;font-size:13px}
 .paint-row small{display:block;color:#eadfcf;font-weight:500;font-size:12px;margin-top:2px}
+#panel[data-mode="crawl"] .field-title { width: min(332px, calc(100% - 2 * var(--pad) - 48px)) }
+#crawl-tip { border-top: 1px solid #fff3; margin-top: 7px; padding-top: 6px; font-size: 14px; color: #8eeacb }
 .crawl-gauges{position:absolute;top:var(--pad);right:calc(var(--pad) + 56px);display:flex;gap:10px;align-items:stretch}
 .crawl-card{background:var(--glass);color:var(--paper);backdrop-filter:blur(8px);border-radius:14px;border:1px solid #ffecca42;padding:10px 14px;font-size:13px;min-width:118px;text-align:center}
 .crawl-card strong{display:block;font:800 italic 26px/1.05 'Barlow Condensed';color:var(--amber)}
@@ -102,9 +123,33 @@ progress{height:12px;accent-color:var(--amber);max-width:48%}
 .crawl-tools{display:flex;gap:8px;justify-content:center;margin-top:8px}
 .crawl-tools button{height:38px;min-width:0;padding:0 13px;font-size:13px;border-radius:20px}
 @media(max-width:760px),(any-pointer:coarse){
-  .crawl-gauges{top:auto;bottom:146px;right:var(--pad);gap:6px}
+  .crawl-gauges{gap:6px}
   .crawl-card{padding:7px 10px;min-width:88px;font-size:11px}
   .crawl-card strong{font-size:20px}
+}
+@media (max-width: 664px) {
+  .crawl-gauges {
+    top: auto;
+    bottom: calc(var(--pad) + 108px + var(--control-inset, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+  }
+  .crawl-card { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center }
+  .crawl-card strong { grid-column: 1; grid-row: 1 / 3; }
+  .crawl-angles { margin-top: 0 }
+}
+@media (max-height: 525px) and (min-width: 580px) {
+  #panel[data-mode="crawl"] .field-title { width: min(312px, 40vw) }
+  #crawl-tip { font-size: 12px; margin-top: 4px; padding-top: 4px }
+  .crawl-gauges { top: var(--pad); left: auto; bottom: auto; transform: none }
+  .crawl-card { display: block; min-width: 84px; padding: 6px; font-size: 11px }
+  .crawl-card strong { font-size: 20px }
+  #panel[data-mode="crawl"] .field-bottom { display: flex; gap: 10px; align-items: center }
+  #panel[data-mode="crawl"] .field-controls, .crawl-tools { margin-top: 0 }
+  #panel[data-mode="crawl"] .field-controls kbd { display: none }
+  #panel[data-mode="crawl"] .field-controls button { min-width: 44px; height: 44px; padding: 0 12px }
+  .crawl-tools button { padding: 0 10px }
 }
 #radio{gap:7px;padding:0 14px;height:44px;font-size:14px;border:1px solid #fff3cf4a;box-shadow:0 3px 8px #0c191d24;background:var(--glass);border-radius:24px;backdrop-filter:blur(9px);color:var(--paper)}
 #radio svg{width:18px;color:#86e7d9}
@@ -148,4 +193,40 @@ progress{height:12px;accent-color:var(--amber);max-width:48%}
 @media(max-width:760px){
   #radio{height:36px;padding:0 10px;font-size:12px}
   #radio svg{width:15px}
+}
+
+/* Leave the 3D view free to orbit while the rig and paint sheets are open. */
+#panel[data-mode="paint"] {
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 45%, #071c2255);
+}
+#panel[data-mode="paint"] .sheet {
+  pointer-events: auto;
+  width: min(430px, 46vw);
+  padding: clamp(16px, 2vw, 26px);
+}
+#panel[data-mode="paint"] h1 { font-size: clamp(29px, 3vw, 40px); margin-bottom: 12px }
+#panel[data-mode="paint"] p { margin: 9px 0; font-size: 14px }
+#panel[data-mode="paint"] .paint-row button { min-height: 40px; flex-shrink: 0 }
+#panel[data-mode="paint"] .paint-row.active button { background: transparent; color: var(--amber); opacity: 1 }
+@media (max-aspect-ratio: 1/1), (max-width: 600px) {
+  #panel[data-mode="paint"] {
+    align-items: end;
+    justify-content: center;
+    background: linear-gradient(transparent 26%, #071c2255);
+  }
+  #panel[data-mode="paint"] .sheet { width: 100%; max-height: 57% }
+}
+@media (max-width: 870px), (max-height: 575px) {
+  #panel[data-mode="paint"] .level-row:has(progress),
+  #panel[data-mode="paint"] .sheet:not(.test-drive) h1,
+  #panel[data-mode="paint"] .sheet:not(.test-drive) .tag { display: none }
+  #panel[data-mode="paint"] .test-drive .tag { font-size: 10px; margin-right: 30px }
+  #panel[data-mode="paint"] .test-drive h1 { margin: 8px 0 4px }
+  #panel[data-mode="paint"] .level-row { font-size: 12px; margin: 2px 0; max-width: calc(100% - 42px) }
+  #panel[data-mode="paint"] .sheet .close { top: 6px; right: 8px; width: 32px; height: 32px }
+  #panel[data-mode="paint"] .journal-tabs { margin: 7px 0 4px; font-size: 14px }
+  #panel[data-mode="paint"] .paint-row { gap: 4px; padding: 6px 8px; font-size: 14px }
+  #panel[data-mode="paint"] .paint-list { gap: 5px; margin: 6px 0 }
+  #panel[data-mode="paint"] .action { min-height: 42px; margin-top: 4px }
 }

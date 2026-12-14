@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, clamp } from './route.js'
 import { paint, softDisc } from './textures.js'
 import { atmosphere } from './sky.js'
@@ -465,6 +466,9 @@ function plants(scene, rng, props) {
 function markers(scene) {
   const metal = new T.MeshStandardMaterial({ color: 0x262128 })
   const pole = new T.CylinderGeometry(0.036, 0.054, 2.75, 8)
+  // Keep the gate number readable in both the chase and front spotter views.
+  const face = new T.PlaneGeometry(0.57, 2.26)
+  const cloth = mergeGeometries([face, face.clone().rotateY(PI)])
   const flags = []
   for (const [i, gate] of gates.entries()) {
     const finish = i === gates.length - 1
@@ -488,7 +492,7 @@ function markers(scene) {
         c.fill()
       }
     })
-    const fabric = new T.MeshBasicMaterial({ map, side: T.DoubleSide })
+    const fabric = new T.MeshBasicMaterial({ map })
     const group = new T.Group()
     for (const side of [-1, 1]) {
       const x = gate.x + side * gate.half,
@@ -498,7 +502,7 @@ function markers(scene) {
       shaft.position.set(x, y + 1.28, -s)
       shaft.castShadow = true
       group.add(shaft)
-      const banner = new T.Mesh(new T.PlaneGeometry(0.57, 2.26), fabric)
+      const banner = new T.Mesh(cloth, fabric)
       banner.position.set(x + side * 0.285, y + 1.479, -s)
       banner.rotation.y = -heading(s)
       group.add(banner)
