@@ -67,7 +67,8 @@ export function setupHud() {
       <p>Hold <b>↑</b> to go &nbsp; · &nbsp; <b>← →</b> steer &nbsp; · &nbsp; <b>↓</b> brakes</p>
       <i id="lesson-meter"></i>
     </div>
-    <div id="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Drive</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>M</kbd> Map</span></div>
+    <div id="greeting" role="status" hidden></div>
+    <div id="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Drive</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span id="honk-key"><kbd>B</kbd> Honk</span><span><kbd>C</kbd> Camera</span><span><kbd>M</kbd> Map</span></div>
     <div id="outings"><button id="light">${icon('sun')}Last Light</button><button id="trail">${icon('trail')}4×4 Trail</button><button id="beach">${icon('wave')}Beach day</button><button id="daily">${icon('timer')}Daily run</button></div>
     <button id="journal" title="Trip journal & gear (J)">${icon('book')}<span id="rank"></span></button>
     <div id="touch"><div>${Object.entries({left:'Steer left',right:'Steer right',down:'Brake and reverse',up:'Accelerate'}).map(([k,label]) => `<button type="button" aria-label="${label}" data-drive="${k}">${icon(k)}</button>`).join('')}</div></div>
@@ -256,6 +257,7 @@ export function hud(p) {
   const learning = !el('lesson').hidden
   const underway = p.s > (p.routeStart ?? 0) + 12
   el('hints').classList.toggle('gone',underway || learning)
+  el('honk-key').hidden = !!p.date
   el('outings').hidden=!!p.date || underway || learning
   if (learning) el('lesson-meter').style.width = 100 * clamp((p.s-origin)/(stamps[0].s-origin)) + '%'
   const lastStamp = stamps[p.stamps?.at(-1)]

@@ -412,3 +412,78 @@
     margin-bottom: var(--control-inset);
   }
 }
+
+/* Keep the night or delivery status above the next passport gate. */
+@media (max-width: 620px) {
+  #cargo {
+    font-size: 12px;
+    padding: 5px 8px;
+    max-width: calc(100vw - 2 * var(--pad));
+  }
+  #hud:has(#cargo:not([hidden])) #road-task {
+    top: 161px;
+  }
+  #hud:has(#outings:not([hidden])) #cargo {
+    max-width: calc(100vw - 156px);
+  }
+}
+
+#greeting {
+  position: absolute;
+  left: 50%;
+  bottom: 16%;
+  transform: translateX(-50%) rotate(-2deg);
+  background: var(--amber);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--ink);
+  padding: 6px 13px;
+  border-radius: 8px;
+  font: 800 italic 18px/1.15 'Barlow Condensed', sans-serif;
+  pointer-events: none;
+  text-align: center;
+  text-wrap: balance;
+  width: max-content;
+}
+#greeting span::before {
+  content: ' · ';
+}
+@media (max-width: 760px), (any-pointer: coarse) {
+  #greeting {
+    font-size: 16px;
+    bottom: calc(98px + var(--control-inset, 0px));
+  }
+  #hud:has(#snapshot:not([hidden])) #greeting {
+    bottom: calc(155px + var(--control-inset, 0px));
+  }
+}
+@media (max-width: 480px) {
+  #greeting {
+    padding: 6px;
+    max-width: max(86px, 100vw - 244px);
+  }
+  #greeting span {
+    display: block;
+    font: 700 12px/1.2 'Barlow', sans-serif;
+    margin-top: 3px;
+  }
+  #greeting span::before {
+    content: none;
+  }
+}
+@media (max-width: 340px) {
+  #greeting {
+    font-size: 14px;
+  }
+  #map {
+    width: 86px;
+  }
+  #dash {
+    width: 99px;
+  }
+}
+@media (max-height: 520px) and (min-width: 481px) {
+  #greeting {
+    bottom: calc(25px + var(--control-inset, 0px));
+    max-width: calc(100vw - 320px);
+  }
+}

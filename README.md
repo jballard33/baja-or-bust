@@ -29,6 +29,7 @@ Press **R** or tap **Retry same set** for another shot at the same gates and swe
 | ↓ or S | Brake, then reverse |
 | ← / → or A / D | Steer |
 | Space | Handbrake · 4-LO / 4-HI transfer case on rock trail · action in minigames |
+| B or tap the road | Honk at a sedan, pickup, colectivo, surfboard-toting Vocho or even a cow. Three different replies in one trip earn a gear credit. |
 | C | Cycle cameras (including Spotter wheel cam on the 4×4 trail) |
 | R on the rock trail | Winch the rig out for a three-second penalty |
 | Drag / scroll | Orbit / zoom |

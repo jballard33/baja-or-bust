@@ -78,6 +78,8 @@ function parts(glazing, enamel) {
   return { box, bar, face, disc, place, tube, bake: () => mergeGeometries(geometries) }
 }
 
+export { parts as vehicleParts }
+
 // The same alloy, sidewall and staggered shoulder blocks are used on the spare.
 function wheelGeometry() {
   const { box, disc, place, bake } = parts()

@@ -2,13 +2,14 @@ import * as T from 'three'
 import { createCampsite } from './campsite.js'
 import { createWorld } from './world.js'
 import { createRig } from './rigs.js'
-import { createCattle, createTraffic } from './wildlife.js'
+import { createCattle } from './wildlife.js'
+import { createTraffic } from './traffic.js'
 import { road, angle, elevation, ground, cos, sin, clamp, abs } from './route.js'
 import {finishes} from './career.js'
 import { surface, isNight } from './trip.js'
 import { softDisc, paint } from './textures.js'
 
-export function createView(canvas) {
+export function createView(canvas, onTap) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -56,8 +57,7 @@ export function createView(canvas) {
     activeRigId = 'sprinter',
     gearSig = ''
   const campScene = createCampsite(scene),
-    cattle = createCattle(scene),
-    traffic = createTraffic(scene)
+    cattle = createCattle(scene)
   scene.add(van.group)
   // Rig LED headlights + roof LED lightbar for night driving on Mex-1!
   const beamGroup = new T.Group()
@@ -117,6 +117,7 @@ export function createView(canvas) {
     )
   }
   const disc = softDisc()
+  const traffic = createTraffic(scene, disc)
   const blob = new T.Mesh(
     new T.PlaneGeometry(4.2, 8.3).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({
@@ -204,17 +205,26 @@ export function createView(canvas) {
     },
     { passive: false },
   )
+  let contact
   canvas.onpointerdown = (e) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || contact) return
     canvas.setPointerCapture(e.pointerId)
-    dragging = true
+    contact = { id: e.pointerId, x: e.clientX, y: e.clientY, start: e.timeStamp }
     dragX = e.clientX
   }
-  canvas.onlostpointercapture = () => {
+  canvas.onpointerup = (e) => {
+    if (contact?.id !== e.pointerId) return
+    if (!dragging && e.timeStamp - contact.start < 450) onTap?.()
+  }
+  canvas.onlostpointercapture = (e) => {
+    if (contact?.id !== e.pointerId) return
+    contact = null
+    if (dragging) manual = 2.5
     dragging = false
-    manual = 2.5
   }
   canvas.onpointermove = (e) => {
+    if (contact?.id !== e.pointerId) return
+    if (Math.hypot(e.clientX-contact.x, e.clientY-contact.y) > 8) dragging = true
     if (dragging) {
       orbit += (e.clientX - dragX) * 0.005
       dragX = e.clientX
@@ -358,7 +368,7 @@ export function createView(canvas) {
     rightCone.scale.setScalar(highOn ? 1.25 : 0.85)
 
     cattle(p, time, nightActive)
-    traffic(p, dt, nightActive)
+    traffic.update(p, mode === 'drive' ? dt : 0, nightActive)
     world(cam, s, time, duskLevel, x, nightLevel)
     renderer.render(scene, cam)
   }
@@ -366,6 +376,7 @@ export function createView(canvas) {
     renderer,render,
     positionGhost,
     markGates,
+    greet: traffic.greet,
     cycle() {
       zoom = 0
       view = (view + 1) % 4
@@ -377,6 +388,7 @@ export function createView(canvas) {
       shake = 1
     },
     reset(p) {
+      traffic.reset()
       zoom = 0
       view = 0
       bearing = angle(p.s)

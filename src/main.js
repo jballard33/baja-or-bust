@@ -25,7 +25,7 @@ const audio = new RoadAudio()
 const canvas = el('view')
 let view
 try {
-  view = createView(canvas)
+  view = createView(canvas, honk)
 } catch (err) {
   document.body.innerHTML =
     '<main class="unavailable"><h1>Baja or Bust</h1><p>The game needs WebGL 2. Open this file in a current browser with graphics acceleration enabled.</p></main>'
@@ -100,6 +100,39 @@ function toast(message) {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => el('toast').classList.remove('on'), 2300)
 }
+let greetingTimer, lastHonk = -Infinity
+let hinted = read('baja.hornHint.1', false)
+function greeting(message, duration, badge) {
+  const label = el('greeting')
+  label.hidden = false
+  label.textContent = message
+  if (badge) {
+    const detail = document.createElement('span')
+    detail.textContent = badge
+    label.append(detail)
+  }
+  clearTimeout(greetingTimer)
+  greetingTimer = setTimeout(() => { label.hidden = true }, duration)
+}
+function dismissHornHint() {
+  hinted = true
+  write('baja.hornHint.1', true)
+}
+function honk() {
+  if (state !== 'drive' || p.date || p.practice || p.atStop || p.finished) return
+  const now = performance.now()
+  if (now - lastHonk < 740) return
+  lastHonk = now
+  const reply = view.greet(p.s)
+  audio.honk(reply)
+  if (!hinted) dismissHornHint()
+  if (!reply) return greeting('¡Hola!', 580)
+  const words = { sedan:'¡Buenas!', pickup:'¡Buen viaje!', colectivo:'¡Qué onda!', cow:'¡Muuu!', vocho:'¡Órale!' }
+  const earned = reward(p, 'honk', { reply })
+  const badge = !earned ? '' : p.friends.length === 3 ? '+1 gear credit' : 'Road friends ' + p.friends.length + '/3'
+  if (earned) save()
+  greeting(words[reply], earned ? 1900 : 920, badge)
+}
 function switchState(next) {
   mini?.dispose?.()
   mini=null
@@ -108,6 +141,8 @@ function switchState(next) {
   panel.dataset.mode=next
   clearKeys()
   el('toast').classList.remove('on')
+  el('greeting').hidden = true
+  clearTimeout(greetingTimer)
   el('hud').hidden = next !== 'drive'
   panel.hidden = next === 'drive'
   panel.innerHTML = ''
@@ -231,7 +266,7 @@ function help() {
     'help',
     'Driving controls',
     'Behind the wheel',
-    `<p>Hold ↑ to accelerate. Steer with ← and →. Hold ↓ to brake, then reverse. Space is the handbrake on the highway and toggles 4-LO / 4-HI on the Arroyo Seco rock trail. WASD also works.</p><p>Tap C to switch views (including Spotter wheel view on the 4×4 trail), or drag to orbit the van and scroll to zoom. M opens the Baja peninsula map. J opens your road passport, goals, gear & paint. Esc pauses.</p><p>On touch screens, hold the arrow buttons. Tap the map or speedometer to see supplies.</p><p>The van parks automatically at each stop. Dirt and sand wear your tires faster. Low energy reduces acceleration. Choose light steering assist in the pause menu for more control through bends.</p>` +
+    `<p>Hold ↑ to accelerate. Steer with ← and →. Hold ↓ to brake, then reverse. Space is the handbrake on the highway and toggles 4-LO / 4-HI on the Arroyo Seco rock trail. WASD also works.</p><p>Tap C to switch views (including Spotter wheel view on the 4×4 trail), or drag to orbit the van and scroll to zoom. M opens the Baja peninsula map. J opens your road passport, goals, gear & paint. Esc pauses.</p><p>On touch screens, hold the arrow buttons. Tap the map or speedometer to see supplies. Tap the road or press B to honk. Get three kinds of replies to earn a gear credit.</p><p>The van parks automatically at each stop. Dirt and sand wear your tires faster. Low energy reduces acceleration. Choose light steering assist in the pause menu for more control through bends.</p>` +
       button('pause', 'Back to pause', '', true),
   )
 }
@@ -884,6 +919,7 @@ window.addEventListener('keydown', (e) => {
     cue('click')
     toast(p.highBeams ? 'Roof LED lightbar ON' : 'Low beams only')
   }
+  if (e.code === 'KeyB') honk()
   if (e.code === 'KeyG' && state === 'drive') actions.radio()
   if (e.code === 'KeyL' && state === 'crawl') actions.crawllow()
   if (e.code === 'KeyR' && state === 'crawl') actions.crawlwinch()
@@ -948,6 +984,11 @@ function loop(now) {
   last = now
   const dt = Math.min(0.12, elapsed)
   if (state === 'drive') {
+    if (!hinted && !lesson && !p.date && !p.practice && input.forward && !p.friends?.length) {
+      dismissHornHint()
+      const touch = matchMedia('(any-pointer: coarse)').matches
+      greeting(touch ? 'Tap the road to honk' : 'Press B to honk at a driver', 3800)
+    }
     if (p.date && (started || input.forward)) {
       started = true
       p.elapsed += elapsed

@@ -85,10 +85,19 @@ export function goals(p){
     ['crawl','Rock crawler',`Clear ${Math.min(10,7+tier)}/10 gates on the Arroyo Seco 4×4 rock trail.`,2],
     ['nightowl','Mex-1 after dark','Drive at night and dodge a free-range cow.',2],
     ['passport','Border to beach','Earn five road stamps in one trip.',2],
+    ['neighbors','Road friends',roadFriendsHint(p),1],
     ['complete','Land’s end','Drive to Cabo San Lucas.',2]
   ].map(([id,name,text,credits])=>({id,name,text,credits,done:p.missions.includes(id)}))
 }
+const neighbors = ['sedan', 'pickup', 'colectivo', 'vocho', 'cow']
+function roadFriendsHint(p) {
+  const friends=p.friends || []
+  const left=neighbors.filter(k=>!friends.includes(k))
+  return friends.length>=3 ? 'Three different replies on the road.' :
+    `Tap the road or press B to honk. ${friends.length}/3 replies. Try a ${left.slice(0,-1).join(', ')} or ${left.at(-1)}.`
+}
 export function reward(p,kind,result={}){
+  if(kind==='honk' && (!p.career || p.practice || p.date || !neighbors.includes(result.reply)))return ''
   const career=p.career
   const tier=Math.min(3,p.outing-1)
   const hit=[]
@@ -127,6 +136,12 @@ export function reward(p,kind,result={}){
   }else if(kind==='stamp'){
     xp=30+10*Math.min(3,p.chain-1)
     if(p.stamps.length>=5)hit.push('passport')
+  }else if(kind==='honk'){
+    const friends=p.friends??=[]
+    if(friends.includes(result.reply)||friends.length>=3)return ''
+    friends.push(result.reply)
+    xp=15
+    if(friends.length===3)hit.push('neighbors')
   }else if(kind==='arrival'){
     if(!career.places.includes(p.stop))career.places.push(p.stop)
     xp=60

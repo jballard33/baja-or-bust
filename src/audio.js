@@ -322,6 +322,25 @@ export class RoadAudio {
     this.envelope(osc, formant, 0.82, vol, delay, 0.07)
   }
 
+  honk(reply) {
+    if (!this.enabled || document.hidden || !this.ctx) return
+    // Paired horns, then a short answer from a different register.
+    const toot = (pitch, delay, duration, volume) => {
+      for (const ratio of [1, 1.234]) {
+        const hz = pitch * ratio
+        this.note(hz * 1.02, hz * .99, duration, volume, delay, .026, 'sawtooth')
+        this.note(hz, hz * .99, duration, volume, delay, .035)
+      }
+    }
+    toot(386, 0, .39, .086)
+    if (reply === 'cow') this.moo(.23, .28)
+    else if (reply) {
+      const pitch = { sedan: 497, colectivo: 332, pickup: 291, vocho: 569 }[reply]
+      toot(pitch, .2, .25, .061)
+      toot(pitch * .943, .42, .35, .066)
+    }
+  }
+
   cue(name) {
     if (!this.enabled || document.hidden || !this.ctx) return
     switch (name) {
