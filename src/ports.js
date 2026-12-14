@@ -399,9 +399,9 @@ export function createSurfCamp(id) {
     for (let i = 0; i < 4; i++) {
       shape(pebble, [0xf6b832, 0x0db8a6, 0xd74930, cream][i], 5.3 + i * 0.52, 1.55, 1.4, 0.26, 1.55, 0.08, -0.2, -0.15)
     }
-    // Trailhead wooden signpost pointing toward Sierra Arroyo Seco 4x4 Canyon.
+    // Classic Scorpion Bay point-break signpost.
     beam(wood, v(6.8, 0, 4.4), v(6.8, 2.9, 4.4), 0.16)
-    sign('4×4 ARROYO SECO TRAIL →', '#4e311d', '#ffcf58', 6.8, 2.5, 4.55, 4.2, 0.7)
+    sign('SCORPION BAY · 1ST–4TH PT →', '#4e311d', '#ffcf58', 6.8, 2.5, 4.55, 4.2, 0.7)
     sign('SCORPION BAY · SAN JUANICO', '#0d6870', '#fff4cf', 0, 4.65, 2.95, 7.6, 0.95)
     pennants(p, v(-6.2, 3.7, 2.6), v(4.2, 3.8, 3.8), 10)
   })

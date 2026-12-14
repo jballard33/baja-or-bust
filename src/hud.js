@@ -69,7 +69,7 @@ export function setupHud() {
     </div>
     <div id="greeting" role="status" hidden></div>
     <div id="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Drive</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span id="honk-key"><kbd>B</kbd> Honk</span><span><kbd>C</kbd> Camera</span><span><kbd>M</kbd> Map</span></div>
-    <div id="outings"><button id="light">${icon('sun')}Last Light</button><button id="trail">${icon('trail')}4×4 Trail</button><button id="beach">${icon('wave')}Beach day</button><button id="daily">${icon('timer')}Daily run</button></div>
+    <div id="outings"><button id="light">${icon('sun')}Last Light</button><button id="trail">${icon('trail')}4×4 Trail</button><button id="beach">${icon('wave')}Beach day</button><button id="daily">${icon('timer')}Daily run</button><button id="compete">${icon('trophy')}Ranks</button></div>
     <button id="journal" title="Trip journal & gear (J)">${icon('book')}<span id="rank"></span></button>
     <div id="touch"><div>${Object.entries({left:'Steer left',right:'Steer right',down:'Brake and reverse',up:'Accelerate'}).map(([k,label]) => `<button type="button" aria-label="${label}" data-drive="${k}">${icon(k)}</button>`).join('')}</div></div>
   </div>

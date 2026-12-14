@@ -124,6 +124,8 @@ progress{height:12px;accent-color:var(--amber);max-width:48%}
 .board-row.you b,.board-row.you strong{color:var(--amber)}
 .board-row.friend{background:#7ef0b516}
 .board-row.friend strong{color:#91f0c4}
+.board-row.global{background:#66ccf214}
+.board-row.global strong{color:#8ce2ff}
 @media(max-width:760px){
   #radio{height:36px;padding:0 10px;font-size:12px}
   #radio svg{width:15px}

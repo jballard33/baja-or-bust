@@ -17,7 +17,19 @@ import { RoadAudio } from './audio.js'
 import { surfSession } from './surf.js'
 import { record, encode, decode, ghostAt } from './ghost.js'
 import { postcard, challengeText, tripShareText } from './share.js'
-import { buildSprintBoard, buildCrawlBoard } from './leaderboard.js'
+import {
+  buildSprintBoard,
+  buildCrawlBoard,
+  buildLightBoard,
+  sanitizeName,
+  crawlChallengeText,
+  parseCrawlChallenge,
+  getFriends,
+  recordFriend,
+  fetchGlobalBoard,
+  submitGlobalScore,
+} from './leaderboard.js'
+import { renderCompeteSheet } from './compete.js'
 import { lightFromQuery } from './last-light.js'
 import { lastLightSession } from './last-light-ui.js'
 
@@ -83,10 +95,30 @@ let samples = [],
   friendReplay = '',
   sprintOrigin = null
 const params = new URLSearchParams(location.search)
+const store = { read, write }
+const driverName = () => sanitizeName(read('baja.callsign', 'You'))
+let crawlChallenge = null, lastCrawlResult = null, activeCompeteTab = 'sprint'
 if (/^\d{4}-\d\d-\d\d$/.test(params.get('sprint'))) {
   challenge = params.get('sprint')
   friendReplay = params.get('ghost') || ''
   target = clamp(Math.floor(Number(params.get('beat')) || 0), 0, 999999)
+  if (target > 0) {
+    recordFriend(store, 'sprint', challenge, {
+      name: sanitizeName(params.get('name') || 'Friend'),
+      rig: 'Ghost',
+      ticks: target,
+    })
+  }
+}
+if (/^\d{4}-\d\d-\d\d$/.test(params.get('crawl'))) {
+  crawlChallenge = parseCrawlChallenge(location.search)
+  if (crawlChallenge && crawlChallenge.score > 0) {
+    recordFriend(store, 'crawl', crawlChallenge.date, {
+      name: crawlChallenge.name,
+      rig: `${crawlChallenge.hits}/10 gates`,
+      score: crawlChallenge.score,
+    })
+  }
 }
 function save() {
   if (state === 'light' || p.date || p.practice || savedTrip || sprintOrigin) return
@@ -205,7 +237,7 @@ function trailLesson(score) {
   el('lesson').hidden = true
   sheet('briefing',score===null?'Try that gate again':'First rock crawl',icon('trail')+'Quick start · 2 / 3',
     stages(2)+'<div class="guide-badge">'+(score===null?'Trail gate missed':score?'Harbor Drive · +'+score+' pts':'Harbor Drive · Gate missed')+'</div>'+
-    '<p>Try the first 17 m of Arroyo Seco. Keep <b>4-LO</b> engaged, hold ↑ and ease right between the flags. Use <b>C</b> to spot a wheel or <b>R</b> to winch out.</p>'+
+    '<p>Try the first 17 m of Misión Santa María near Cataviña. Keep <b>4-LO</b> engaged, hold ↑ and ease right between the granite boulders and flags. Use <b>C</b> to spot a wheel or <b>R</b> to winch out.</p>'+
     button('learncrawl','Try the rock crawl','Enter',true,false,'trail')+
     button('learnshare','Skip to sharing')+button('skipguide','Back to the drive'),false)
 }
@@ -249,10 +281,11 @@ function pause() {
       (!p.date ? button('light','Last Light at Rosarito','Drive + surf',false,false,'sun') : '') +
       (!p.date ? button('guide','Play quick tutorial','≈ 30 sec',false,false,'flag') : '') +
       button('map', 'Baja map & supplies', 'M', false, false, 'map') +
-      (!p.date?button('journal','Trip journal & gear','J',false,false,'book')+button('trail','Arroyo Seco 4×4 trail','Rock crawl',false,false,'trail')+button('nightrun',isNight(p)?'Skip to sunrise':'Drive at night (Mex-1)',isNight(p)?'Safe':'Watch for cattle',false,false,'moon')+button('beach','Beach day','Free play',false,false,'wave'):'')+
+      (!p.date?button('journal','Trip journal & gear','J',false,false,'book')+button('trail','Misión Santa María 4×4','Cataviña crawl',false,false,'trail')+button('nightrun',isNight(p)?'Skip to sunrise':'Drive at night (Mex-1)',isNight(p)?'Safe':'Watch for cattle',false,false,'moon')+button('beach','Beach day','Free play',false,false,'wave'):'')+
       (p.date
         ? button('race', 'Restart sprint') + button('tour', 'Back to road trip')
-        : button('daily', 'Daily run', 'Race a friend', false, false, 'timer')) +
+        : button('daily', 'Daily run', 'Race a friend', false, false, 'timer') +
+          button('compete', 'Leaderboards & friends', 'Sprint · 4×4 · Last Light', false, false, 'trophy')) +
       button('sharecard', 'Copy trip recap', 'Text', false, false, 'trophy') +
       button('photo', 'Save postcard', 'PNG', false, false, 'camera') +
       button('recover', 'Return to the road', p.date ? '+3 seconds' : '') +
@@ -266,7 +299,7 @@ function help() {
     'help',
     'Driving controls',
     'Behind the wheel',
-    `<p>Hold ↑ to accelerate. Steer with ← and →. Hold ↓ to brake, then reverse. Space is the handbrake on the highway and toggles 4-LO / 4-HI on the Arroyo Seco rock trail. WASD also works.</p><p>Tap C to switch views (including Spotter wheel view on the 4×4 trail), or drag to orbit the van and scroll to zoom. M opens the Baja peninsula map. J opens your road passport, goals, gear & paint. Esc pauses.</p><p>On touch screens, hold the arrow buttons. Tap the map or speedometer to see supplies. Tap the road or press B to honk. Get three kinds of replies to earn a gear credit.</p><p>The van parks automatically at each stop. Dirt and sand wear your tires faster. Low energy reduces acceleration. Choose light steering assist in the pause menu for more control through bends.</p>` +
+    `<p>Hold ↑ to accelerate. Steer with ← and →. Hold ↓ to brake, then reverse. Space is the handbrake on the highway and toggles 4-LO / 4-HI on the Misión Santa María 4×4 trail. WASD also works.</p><p>Tap C to switch views (including Spotter wheel view on the 4×4 trail), or drag to orbit the van and scroll to zoom. M opens the Baja peninsula map. J opens your road passport, goals, gear & paint. Esc pauses.</p><p>On touch screens, hold the arrow buttons. Tap the map or speedometer to see supplies. Tap the road or press B to honk. Get three kinds of replies to earn a gear credit.</p><p>The van parks automatically at each stop. Dirt and sand wear your tires faster. Low energy reduces acceleration. Choose light steering assist in the pause menu for more control through bends.</p>` +
       button('pause', 'Back to pause', '', true),
   )
 }
@@ -298,13 +331,14 @@ function map() {
     'San Diego to Cabo',
     icon('map') + `Baja or Bust · Day ${p.day} · ${realKm(p.s)} / ${kilometerEnd} km`,
     `<canvas id="baja-chart" class="baja-map" width="584" height="760"></canvas>
-    <div class="map-credit">Route © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · OSRM · Natural Earth · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen terrain</a> · INEGI continental relief (2016), USGS, NOAA. The road is compressed for play. The crawl is fictional.</div>
+    <div class="map-credit">Route © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · OSRM · Natural Earth · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen terrain</a> · INEGI continental relief (2016), USGS, NOAA. The road is compressed for play; the Misión Santa María 4×4 crawl is inspired by the real Cataviña trail.</div>
     ${button('passport','Road passport',p.stamps.length+' / '+stamps.length,false,false,'flag')}
     <p>${formatCoords(bajaCoords(p.s))} · ${activeRig(p).name} · ${p.spare} spare · ${Math.floor(p.wear)}% wear · ${p.score} pts</p>
     <ul class="route">${items}</ul>${supplies()}` +
       button('close', p.atStop ? 'Back to camp' : 'Keep driving', 'M', true) +
       button('light','Last Light at Rosarito','Drive + surf',false,false,'sun') +
-      button('trail', 'Arroyo Seco 4×4 trail', 'Rock crawl', false, false, 'trail') +
+      button('trail', 'Misión Santa María 4×4', 'Cataviña rock crawl', false, false, 'trail') +
+      button('compete', 'Leaderboards & friends', 'All 3 modes', false, false, 'trophy') +
       button('journal','Trip journal, gear & paint','J',false,false,'book') +
       button('photo', 'Save postcard', 'PNG', false, false, 'camera') +
       button('daily', 'Daily run', 'Race a friend', false, false, 'timer'),
@@ -323,7 +357,7 @@ function camp(message=''){
       ? `<div class="job-card"><strong>Local job · ${offer.name} (+$${offer.pay})</strong><p>${offer.story}</p>${button('takejob',offer.requiresDish&&p.dishAt!==p.stop?'Cook 65%+ meal here first':'Accept delivery · +$'+offer.pay,'',false,offer.requiresDish&&p.dishAt!==p.stop)}</div>`
       : ''
   const weather=shop?`<p>${stop.blurb}</p>`:`<div class="break-report">${icon('wave')}<div>${now.height} m at ${now.period}s · ${now.wind} kt wind<small>Tomorrow at dawn · ${dawn.height} m at ${dawn.period}s · ${dawn.wind} kt</small></div></div>`
-  const hasTrail=p.practice||p.stop===2||p.stop===3
+  const hasTrail=p.practice||p.stop===0||p.stop===1
   const totalGoals=goals(p).length
   sheet('camp',stop.name,icon(shop?'pin':'tent')+(p.practice?'Beach day · Free play':stop.kind+' · Day '+p.day)+' · '+Math.floor(p.clock/60)+':'+String(Math.floor(p.clock%60)).padStart(2,'0'),
     weather+(p.practice?'<p>Try surf, camp cooking, overnight setup, or the 4×4 rock trail with unlimited supplies. Your road trip stays separate.</p>':supplies())+
@@ -332,7 +366,7 @@ function camp(message=''){
     (shop?button('refuel','Fill the tank','$25',false,p.cash<25||p.fuel>99,'fuel')+
      button('buy','Groceries & spare tire','$20',false,p.cash<20)+button('tacos','Roadside tacos','$6 · risky',false,p.cash<6):
      button('surf','Catch a wave',p.practice?'Surf':p.energy<16?'Eat or rest first':'−16 energy',true,!p.practice&&p.energy<16,'wave'))+
-    (hasTrail?button('crawl','Arroyo Seco 4×4 rock trail',p.practice?'Free play':'4-LO rock crawl · +$35',false,false,'trail'):'')+
+    (hasTrail?button('crawl','Misión Santa María 4×4 trail',p.practice?'Free play':'Cataviña crawl · +$35',false,false,'trail'):'')+
     button('cook','Camp kitchen',p.practice?'Cook':p.meals?'1 meal':'Out of groceries',false,!p.practice&&p.meals<1,'skillet')+
     button('sleep',camped?'Camp packed up':'Camp overnight',p.practice?'Set up camp':'Rest',false,camped,'tent')+
     (p.practice?button('tour','Back to road trip','',false,false,'right'):
@@ -473,7 +507,7 @@ function crawl(standalone=false, training=false){
     park(p)
     view.reset(p)
   }
-  fullScreen('crawl',`<div class="field-title"><div class="tag">${icon('trail')} Arroyo Seco · 4×4 Rock Trail</div><h1 id="crawl-gates">0/10 gates</h1><span id="crawl-stats">0% · 0:00.00</span></div>
+  fullScreen('crawl',`<div class="field-title"><div class="tag">${icon('trail')} Misión Santa María · Cataviña 4×4</div><h1 id="crawl-gates">0/10 gates</h1><span id="crawl-stats">Cataviña Boulder Field · 0:00.00</span></div>
     <div class="crawl-gauges">
       <div class="crawl-card low" id="crawl-gear-card"><span>Transfer case</span><strong id="crawl-gear">4-LO</strong><span id="crawl-speed">0 km/h</span></div>
       <div class="crawl-card" id="crawl-hull-card"><span>Skid plate</span><strong id="crawl-hull">100%</strong><div class="crawl-angles"><span id="crawl-pitch">P 0°</span><span id="crawl-roll">R 0°</span></div></div>
@@ -510,10 +544,14 @@ function crawl(standalone=false, training=false){
     const today=dayCode()
     const bestCrawl=Math.max(read('baja.crawl.'+today,0),r.score)
     write('baja.crawl.'+today,bestCrawl)
-    const boardRows=buildCrawlBoard(today,bestCrawl,'You',activeRig(p).name).slice(0,5)
+    lastCrawlResult={date:today,score:r.score,hits:r.hits,rig:activeRig(p).name}
+    submitGlobalScore('crawl',today,{name:driverName(),rig:activeRig(p).name,score:r.score,hits:r.hits})
+    const crawlFriends=getFriends(store,'crawl',today)
+    const boardRows=buildCrawlBoard(today,bestCrawl,driverName(),activeRig(p).name,crawlFriends).slice(0,5)
       .map(row=>`<div class="board-row ${row.kind}"><b>#${row.rank}</b><span>${row.name} <small>${row.rig}</small></span><strong>${row.score} pts</strong></div>`).join('')
+    const vsFriend=crawlChallenge?`<p class="note">${r.score>crawlChallenge.score?'You beat ':'Target: '}${crawlChallenge.name}’s ${crawlChallenge.score} pts (${crawlChallenge.hits}/10 gates)!</p>`:''
     const cleanPay=!p.practice&&r.hits>=7?' · +$35 trail bonus':''
-    results(r.score+' pts',icon('trail')+'Arroyo Seco 4×4',`${r.hits}/${r.totalGates} gates · ${duration(r.elapsed+r.penalty)} · ${r.integrity}% skid plate${cleanPay}</p><div class="board"><div class="board-head"><span>Daily 4×4 Leaderboard</span><span>${today}</span></div>${boardRows}</div><p>`,note,'crawl',p.practice?'Free play':'Run again')
+    results(r.score+' pts',icon('trail')+'Misión Santa María 4×4',`${r.hits}/${r.totalGates} gates · ${duration(r.elapsed+r.penalty)} · ${r.integrity}% skid plate${cleanPay}${vsFriend}</p><div class="board"><div class="board-head"><span>Daily 4×4 Leaderboard</span><span>${today}</span></div>${boardRows}</div><p>`,note,'crawl',p.practice?'Free play':'Run again',button('sharecrawl','Challenge a friend','Copy 4×4 link',false,false,'flag')+button('compete','All leaderboards','Sprint · 4×4 · Last Light',false,false,'trophy'))
   }})
 }
 function fullScreen(mode,content){
@@ -522,13 +560,14 @@ function fullScreen(mode,content){
   panel.innerHTML=content+'<button class="tool quit" data-action="close" aria-label="Back to camp" title="Back to camp (Esc)">'+icon('close')+'</button>'
 }
 const cue=k=>audio.cue(k)
-function results(title,tag,summary,note,retry,cost){
+function results(title,tag,summary,note,retry,cost,extra=''){
   save()
   cue('success')
   sheet('results',title,tag,
     '<p>'+summary+'</p><p class="note">'+note+'</p>'+
     button('close','Back to camp','',true,false,'tent')+
-    (retry?button(retry,'Try again',cost,false,!p.practice&&(retry==='surf'?p.energy<16:p.meals<1)):'')+
+    (retry?button(retry,'Try again',cost,false,!p.practice&&(retry==='surf'?p.energy<16:retry==='cook'?p.meals<1:false)):'')+
+    extra+
     (p.practice?'':button('gear','Outfit the rig',p.career.credits+' credits')))
 }
 function surf(){
@@ -597,8 +636,11 @@ function lastLight(friend = null) {
 }
 const best = () => read('baja.best.' + (p.date || challenge || dayCode()), 0)
 function sprintBoardHtml(date, playerTicks) {
-  const friends = target ? [{ name: 'Friend challenge', rig: 'Ghost', ticks: target }] : []
-  const rows = buildSprintBoard(date, playerTicks, 'You', friends)
+  const savedFriends = getFriends(store, 'sprint', date)
+  const friends = target && !savedFriends.some((f) => f.ticks === target)
+    ? [...savedFriends, { name: 'Friend challenge', rig: 'Ghost', ticks: target }]
+    : savedFriends
+  const rows = buildSprintBoard(date, playerTicks, driverName(), friends)
     .slice(0, 6)
     .map(
       (r) =>
@@ -606,6 +648,54 @@ function sprintBoardHtml(date, playerTicks) {
     )
     .join('')
   return `<div class="board"><div class="board-head"><span>Daily Sprint Leaderboard</span><span>${date}</span></div>${rows}</div>`
+}
+function bestLightToday(date) {
+  let top = read('baja.light.day.' + date, 0)
+  for (let s = 1; s <= 360; s++) {
+    const raw = read('baja.light.1.' + s, '')
+    if (!raw) continue
+    // Keep fast check via memory/localStorage only if cached
+    if (typeof raw === 'number' && raw > top) top = raw
+  }
+  return top
+}
+function buildAllBoards(date, globalExtra = {}) {
+  const name = driverName()
+  const sprintFriends = [...getFriends(store, 'sprint', date), ...(globalExtra.sprint || [])]
+  const crawlFriends = [...getFriends(store, 'crawl', date), ...(globalExtra.crawl || [])]
+  const lightFriends = [...getFriends(store, 'light', date), ...(globalExtra.light || [])]
+  return {
+    sprint: buildSprintBoard(date, read('baja.best.' + date, 0), name, sprintFriends),
+    crawl: buildCrawlBoard(date, read('baja.crawl.' + date, 0), name, activeRig(p).name, crawlFriends),
+    light: buildLightBoard(date, bestLightToday(date), name, lightFriends),
+  }
+}
+function compete(tab = activeCompeteTab, globalExtra = {}) {
+  activeCompeteTab = tab
+  const date = dayCode()
+  const boards = buildAllBoards(date, globalExtra)
+  sheet(
+    'compete',
+    'Leaderboards',
+    icon('trophy') + 'Compete & race friends · ' + date,
+    renderCompeteSheet({
+      tab,
+      date,
+      callsign: driverName(),
+      boards,
+      button,
+      icon,
+      duration,
+    }),
+  )
+  // Non-blocking optional global sync if a /api/leaderboard Worker is bound.
+  if (!globalExtra[tab]) {
+    fetchGlobalBoard(tab, date).then((rows) => {
+      if (rows && rows.length && state === 'compete' && activeCompeteTab === tab) {
+        compete(tab, { ...globalExtra, [tab]: rows })
+      }
+    })
+  }
 }
 function daily() {
   const date = challenge || dayCode()
@@ -729,6 +819,59 @@ const actions = {
   sleep:pitch,hollow:()=>sleep(true),bluff:()=>sleep(false),
   race,
   daily,
+  compete: () => compete(activeCompeteTab),
+  savecallsign() {
+    const inputEl = el('callsign-input')
+    const cleaned = sanitizeName(inputEl?.value || '')
+    write('baja.callsign', cleaned)
+    toast('Callsign saved: ' + cleaned)
+    compete(activeCompeteTab)
+  },
+  async sharecrawl() {
+    const today = dayCode()
+    const score = lastCrawlResult?.score || read('baja.crawl.' + today, 0)
+    const hits = lastCrawlResult?.hits || (score ? 8 : 0)
+    const text = crawlChallengeText({ date: today, score, hits, name: driverName(), rig: activeRig(p).name })
+    try {
+      await navigator.clipboard.writeText(text)
+      toast('4×4 challenge link copied!')
+    } catch {
+      window.prompt('Copy your Misión Santa María 4×4 challenge', text)
+    }
+  },
+  invitecrawl() {
+    const raw = window.prompt('Paste a Misión Santa María 4×4 challenge link or code')
+    if (!raw) return
+    const parsed = parseCrawlChallenge(raw)
+    if (!parsed) {
+      toast('4×4 challenge code not recognized')
+      return
+    }
+    crawlChallenge = parsed
+    if (parsed.score > 0) {
+      recordFriend(store, 'crawl', parsed.date, {
+        name: parsed.name,
+        rig: `${parsed.hits}/10 gates`,
+        score: parsed.score,
+      })
+    }
+    toast(`Challenge loaded · Beat ${parsed.name}’s ${parsed.score} pts!`)
+    compete('crawl')
+  },
+  sharelight() {
+    lastLight()
+  },
+  invitelight() {
+    const raw = window.prompt('Paste a Last Light challenge link or code')
+    if (!raw) return
+    const q = raw.includes('?') ? new URLSearchParams(raw.slice(raw.indexOf('?'))) : new URLSearchParams('ll=' + raw.trim())
+    const parsed = lightFromQuery(q)
+    if (!parsed) {
+      toast('Last Light code not recognized')
+      return
+    }
+    lastLight(parsed)
+  },
   tour: () => tour(),
   reset: () =>
     sheet(
@@ -759,7 +902,7 @@ const actions = {
   invite() {
     const code = window.prompt('Paste a Baja or Bust challenge or link')
     if (!code) return
-    const match = code.match(/sprint=(\d{4}-\d{2}-\d{2})(?:&beat=(\d{1,6}))?(?:&ghost=([\w-]{1,1280}))?/)
+    const match = code.match(/sprint=(\d{4}-\d{2}-\d{2})(?:&beat=(\d{1,6}))?(?:&ghost=([\w-]{1,1280}))?(?:&name=([^&\s]+))?/)
     if (!match) {
       toast('Challenge code not recognized')
       return
@@ -767,6 +910,13 @@ const actions = {
     challenge = match[1]
     target = Number(match[2]) || 0
     friendReplay = match[3] || ''
+    if (target > 0) {
+      recordFriend(store, 'sprint', challenge, {
+        name: sanitizeName(match[4] ? decodeURIComponent(match[4]) : 'Friend'),
+        rig: 'Ghost',
+        ticks: target,
+      })
+    }
     daily()
   },
   async share() {
@@ -840,7 +990,7 @@ function act(name) {
   if (state === 'light') return mini.action(name)
   if (state === 'incident') resolve(name)
   else {
-    if(lesson==='road' && ['map','journal','passport','pause','daily','trail','beach'].includes(name)) endGuide()
+    if(lesson==='road' && ['map','journal','passport','pause','daily','trail','beach','compete'].includes(name)) endGuide()
     actions[name]?.()
   }
 }
@@ -851,6 +1001,7 @@ for (const [id, name] of Object.entries({
   dash: 'map',
   clock: 'map',
   daily: 'daily',
+  compete: 'compete',
   pause: 'pause',
   camera: 'camera',
   radio: 'radio',
@@ -864,6 +1015,8 @@ panel.addEventListener('click', (e) => {
   if(rigBtn&&selectOrUnlockRig(p,rigBtn.dataset.rig)){save();cue('success');journal('rig');return}
   const swatch=e.target.closest('[data-paint]')
   if(swatch&&choosePaint(p,Number(swatch.dataset.paint))){save();cue('pickup');journal('paint');return}
+  const compTab=e.target.closest('[data-compete]')
+  if(compTab){cue('click');compete(compTab.dataset.compete);return}
   const action = e.target.closest('[data-action]')
   if (action) act(action.dataset.action)
 })
@@ -883,6 +1036,10 @@ const unlock = () => {
 }
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.target.closest?.('input, textarea')) {
+    if (e.code === 'Enter' && e.target.id === 'callsign-input') actions.savecallsign()
+    return
+  }
   unlock()
   if (state === 'light') {
     if (!e.repeat) mini.keydown(e)
@@ -1038,7 +1195,7 @@ function loop(now) {
         else trailLesson(null)
       } else {
         el('crawl-gates').textContent=lesson==='crawl'?'First gate · '+Math.floor(status.distance)+'/17 m':status.gates+' gates'
-        el('crawl-stats').textContent=lesson==='crawl'?'Arroyo Seco':`${status.progress}% · ${duration(status.elapsed)}`
+        el('crawl-stats').textContent=lesson==='crawl'?'Misión Santa María · Cataviña':`${status.section||'Cataviña'} · ${duration(status.elapsed)}`
         el('crawl-gear').textContent=status.gear
         el('crawl-toggle').textContent=status.gear
         el('crawl-speed').textContent=status.speed+' km/h'+(status.sand?' · Sand':'')
@@ -1100,6 +1257,8 @@ else {
     // A direct ghost link never needs to park or resave the loaded trip.
     sprintOrigin = p
     daily()
+  } else if (crawlChallenge) {
+    compete('crawl')
   } else {
     home()
     if (!read(guideKey, false) && p.s===origin && state==='drive') startGuide()

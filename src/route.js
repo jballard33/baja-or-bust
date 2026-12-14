@@ -19,7 +19,7 @@ export const stops = [
     name: 'San Juanico',
     kind: 'Surf camp',
     blurb:
-      'Long Scorpion Bay waves wrap the palm-lined headland — and the Arroyo Seco 4×4 rock-crawl trailhead climbs straight into the sierra.',
+      'Long Scorpion Bay right-handers peel past the palm-lined headland — classic Baja longboarding from First through Fourth Point.',
   },
   {
     s: 3560,

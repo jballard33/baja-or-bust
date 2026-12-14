@@ -139,16 +139,22 @@ export function drawBajaMap(canvas, p) {
     pin(pt, major ? 6.5 : 3.3, color)
     label(name, x + dx, y + dy, major ? 20 : 17, color, dx < 0 ? 'right' : 'left')
   }
-  const [sx, sy] = project(stopCoords[2])
-  label('▲  4×4', sx + 12, sy - 8, 17, '#ffd560')
+  const catavina = bajaCoords(861)
+  const santaMaria = [-114.54, 29.74]
+  line([catavina, santaMaria], '#ffd560', 2.8, [4, 4])
+  pin(catavina, 3.2, '#eef5df')
+  pin(santaMaria, 4.5, '#ffd560')
+  const [mx, my] = project(santaMaria)
+  label('▲ Misión Santa María 4×4', mx + 10, my - 5, 16, '#ffd560')
   for (const [name, pt] of [
+    ['Cataviña', catavina],
     ['La Paz', [-110.315, 24.14]],
     ['Mulegé', [-111.98, 26.89]],
     ['Guerrero Negro', [-114.05, 27.96]],
   ]) {
     const [x, y] = project(pt)
-    pin(pt, 3, '#eef5df')
-    label(name, x + 10, y - 6, 16)
+    if (name !== 'Cataviña') pin(pt, 3, '#eef5df')
+    label(name, x + (name === 'Cataviña' ? -12 : 10), y + (name === 'Cataviña' ? 14 : -6), 16, '#fff7d9', name === 'Cataviña' ? 'right' : 'left')
   }
   label('P A C I F I C', 62, 469, 19, '#9ad4d6')
   c.save()

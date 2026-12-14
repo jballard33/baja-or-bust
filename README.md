@@ -1,6 +1,6 @@
 # Baja or Bust
 
-Drive a 4×4 from San Diego through San Ysidro and Tijuana, then south through Rosarito and Ensenada to five overnight stops and destinations in Baja. Surf, cook, take deliveries, manage camp and test your line on Arroyo Seco. The Three.js build runs offline in a WebGL 2 browser.
+Drive a 4×4 from San Diego through San Ysidro and Tijuana, then south through Rosarito and Ensenada to five overnight stops and destinations in Baja. Surf, cook, take deliveries, manage camp and test your line on the Misión Santa María 4×4 trail near Cataviña. The Three.js build runs offline in a WebGL 2 browser.
 
 ## Play
 
@@ -54,7 +54,7 @@ The world is procedural and the road is compressed for play. Features three orig
 
 ## Route and data
 
-The map shows a roughly 2,125 km itinerary including out-and-back detours to surf and fishing towns. In-game metre markers count down along the compressed course. Map kilometres follow the road distance of each leg. San Diego starts at game metre −1140, San Ysidro is −860, Tijuana is −740 and Ensenada is zero. Keeping Ensenada at zero preserves the existing stop coordinates and sprint start. The driving scenes, camp layouts, surface challenges and Arroyo Seco trail are artistic interpretations for play.
+The map shows a roughly 2,125 km itinerary including out-and-back detours to surf and fishing towns. In-game metre markers count down along the compressed course. Map kilometres follow the road distance of each leg. San Diego starts at game metre −1140, San Ysidro is −860, Tijuana is −740 and Ensenada is zero. Keeping Ensenada at zero preserves the existing stop coordinates and sprint start. The driving scenes, camp layouts, surface challenges and Misión Santa María trail near Cataviña are artistic interpretations for play.
 
 The bundled atlas is offline. It contains the following data.
 

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { canyon, gates, ground, heading, length, path, sand } from './crawl-track.js'
+import { canyon, gates, ground, heading, length, path, sand, section } from './crawl-track.js'
 import { createRig } from './rigs.js'
 import { finishes } from './career.js'
 import { clamp } from './route.js'
@@ -39,7 +39,8 @@ export function newCrawlState(tires = false) {
     slip: 0,
     sandDepth: 0,
     scrapeCooldown: 0,
-    hint: '4-LO engaged · Climb the boulders with ↑ ↓ ← → · Space toggles 4-LO / 4-HI',
+    sectionName: section(0),
+    hint: 'Cataviña Boulder Field · 4-LO engaged · ↑ ↓ ← → to crawl · Space toggles 4-LO / 4-HI',
     hintTimer: 3.5,
   }
 }
@@ -117,9 +118,10 @@ export function stepCrawl(st, input, dt) {
   if (forward) acc = st.speed < -0.1 ? 12 : thrust
   else if (back) acc = st.speed > 0.1 ? -12 : -(st.lowRange ? 6.2 : 4.8)
 
-  // Engine braking in 4-LO holds the van steady on steep descents!
-  const engineBrake = !forward && !back ? (st.lowRange ? 6.5 : 1.9) : 0.45
-  const gravityForce = -9.81 * grade * (st.lowRange ? 0.48 : 0.85)
+  // Engine braking in 4-LO holds the rig controlled down The Widowmaker's steep granite ledges!
+  const downhill = grade < -0.06
+  const engineBrake = !forward && !back ? (st.lowRange ? (downhill ? 9.5 : 6.5) : 1.7) : 0.45
+  const gravityForce = -9.81 * grade * (st.lowRange ? (downhill ? 0.28 : 0.48) : 0.92)
   const ledgeForce = -stepResist * (st.lowRange ? 4.4 : 11.2)
 
   let v = st.speed + (acc + gravityForce + ledgeForce) * dt
@@ -206,6 +208,22 @@ export function stepCrawl(st, input, dt) {
     st.y += (nextRig.y - st.y) * ease(14)
     st.pitch += (nextRig.pitch - st.pitch) * ease(11)
     st.roll += (nextRig.roll - st.roll) * ease(11)
+  }
+
+  // Announce real Cataviña -> Misión Santa María trail landmarks as you enter each zone.
+  const currentSec = section(st.s)
+  if (currentSec !== st.sectionName) {
+    st.sectionName = currentSec
+    if (currentSec.includes('Widowmaker')) {
+      st.hint = 'The Widowmaker · Keep 4-LO engaged for engine braking down the granite ledges'
+      st.hintTimer = 3.2
+    } else if (currentSec.includes('Oasis')) {
+      st.hint = 'Santa María Palm Oasis · Tap Space for 4-HI across the soft arroyo sand!'
+      st.hintTimer = 3.2
+    } else if (currentSec.includes('Ruins')) {
+      st.hint = 'Misión Santa María (1767) · Switch back to 4-LO for the final granite steps!'
+      st.hintTimer = 3.2
+    }
   }
 
   // Check trail gates.
@@ -396,6 +414,7 @@ export function crawlSession({ renderer, rigId = 'sprinter', gear = [], paintInd
       roll: Math.round((st.roll * 180) / PI),
       integrity: st.integrity,
       sand: st.sandDepth > 0.35,
+      section: st.sectionName,
       elapsed: st.elapsed + st.penalty,
       cam: camNames[camMode],
       hint: st.hint,

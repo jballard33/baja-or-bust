@@ -82,7 +82,7 @@ export function goals(p){
     ['night','Under the stars','Earn at least 80% comfort at camp.',2],
     ['dawn','Dawn patrol','Surf before 10:30 AM and finish a turn.',1],
     ['clean','Smooth operator',`Finish a leg of at least 900 m with ${tier?0:1} or fewer shoulder hits.`,1],
-    ['crawl','Rock crawler',`Clear ${Math.min(10,7+tier)}/10 gates on the Arroyo Seco 4×4 rock trail.`,2],
+    ['crawl','Rock crawler',`Clear ${Math.min(10,7+tier)}/10 gates on the Misión Santa María 4×4 trail.`,2],
     ['nightowl','Mex-1 after dark','Drive at night and dodge a free-range cow.',2],
     ['passport','Border to beach','Earn five road stamps in one trip.',2],
     ['neighbors','Road friends',roadFriendsHint(p),1],
