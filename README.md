@@ -1,10 +1,14 @@
 # Baja or Bust
 
-A 3D Baja California overland & surf road-trip game built with Three.js. Drive a custom Sprinter 4×4 down the peninsula from Punta Baja and Bahía Tortugas to Scorpion Bay, historic Todos Santos, and El Arco in Cabo San Lucas — with surfing, camp cooking, overnight wind/fire management, local delivery jobs, and a technical Arroyo Seco 4×4 rock-crawl trail. The single-file build runs offline and needs WebGL 2.
+Drive a 4×4 from San Diego through San Ysidro and Tijuana, then south through Rosarito and Ensenada to five overnight stops and destinations in Baja. Surf, cook, take deliveries, manage camp and test your line on Arroyo Seco. The Three.js build runs offline in a WebGL 2 browser.
 
 ## Play
 
-Open [dist/index.html](dist/index.html) in a browser after building. Drive south to five authentic Baja stops, or jump straight into **Beach day**, **4×4 Trail**, or the **Daily run** from the top bar.
+Open [dist/index.html](dist/index.html) in a browser after building. The first visit starts a short, skippable tutorial. Drive through the first flags, try one 4×4 gate and copy a daily challenge if you want a friend to join. The first road stamp counts toward your trip. **Pause → Play quick tutorial** replays the lesson on a disposable trip. Shared sprint links go directly to the race briefing.
+
+Press **M** or tap the map to open the route and road passport. Each of 23 locations offers a lane, speed or photo challenge. Aim for the marked lane and follow the speed target. Brake to a stop in a turquoise box to unlock its postcard. Reverse and approach again to retry a missed gate. Chain successes for up to 4× points. Five stamps in a trip earn two permanent gear credits.
+
+Use the pause menu to jump into **Beach day**, **4×4 Trail** or **Daily run**.
 
 | Control | Action |
 | --- | --- |
@@ -13,6 +17,7 @@ Open [dist/index.html](dist/index.html) in a browser after building. Drive south
 | ← / → or A / D | Steer |
 | Space | Handbrake · 4-LO / 4-HI transfer case on rock trail · action in minigames |
 | C | Cycle cameras (including Spotter wheel cam on the 4×4 trail) |
+| R on the rock trail | Winch the rig out for a three-second penalty |
 | Drag / scroll | Orbit / zoom |
 | M | Real Baja California peninsula map & supplies |
 | J | Trip journal, gear upgrades & Sprinter paint finishes |
@@ -22,12 +27,23 @@ Touch controls appear on smaller screens and touch devices. Tap the minimap to o
 
 ## Race a friend
 
-The daily sprint uses a UTC date to place nine gates on the first 650 m. Missed gates cost two seconds. Shoulder impacts cost one second. Race again to see your best run as a ghost, or copy a challenge after finishing. On a public host the challenge includes a URL. Offline or on localhost, a friend with a copy of the game can paste the challenge into **Daily run → Enter friend’s challenge**. Replays store up to two minutes of positions. Times are friendly challenges with no server validation.
+The daily sprint uses a UTC date to place nine gates on the 650 m from Ensenada to Punta Baja. Missed gates cost two seconds. Shoulder impacts cost one second. Race again to see your best run as a ghost, or copy a challenge after finishing. On a public host the challenge includes a URL. Offline or on localhost, a friend with a copy of the game can paste the challenge into **Daily run → Enter friend’s challenge**. Replays store up to two minutes of positions. Times are friendly challenges with no server validation.
 
-Open the pause menu or route map to export a PNG postcard. Trips and personal bests use browser storage, with a session-only fallback when storage is unavailable. They stay on the device and browser where you played.
+Open the pause menu or route map to export a PNG postcard. Trips and personal bests use browser storage, with a session-only fallback when storage is unavailable. They stay on the device and browser where you played. Changing the public hostname starts a separate save.
 
 ## Develop
 
 Use Node 22.12 or newer. Run `npm ci`, then `npm run dev`. Run `npm test` for deterministic gameplay and replay checks. Run `npm run build` to produce the self-contained HTML file. It can be hosted directly on a static site.
 
 The world is procedural and the road is compressed for play. Features three original 3D overland rigs (Baja Sprinter 4×4, Sierra Tacoma Overland, and ’76 Baja Bronco 4×4). Third-party licenses for Three.js and fonts are embedded in the built HTML.
+
+
+## Route and data
+
+The map shows a roughly 2,125 km itinerary including out-and-back detours to surf and fishing towns. In-game metre markers count down along the compressed course. Map kilometres follow the road distance of each leg. San Diego starts at game metre −1140, San Ysidro is −860, Tijuana is −740 and Ensenada is zero. Keeping Ensenada at zero preserves the existing stop coordinates and sprint start. The driving scenes, camp layouts, surface challenges and Arroyo Seco trail are artistic interpretations for play.
+
+The bundled atlas is offline. It contains the following data.
+
+- The route and distance data are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). [OSRM](https://project-osrm.org/) provided the driving route. Each leg stores its start position, cumulative kilometres and evenly spaced longitude/latitude samples.
+- [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-land/) land polygons provide the coastline. [Mapzen Terrarium](https://www.mapzen.com/blog/terrain-tile-service/) elevation tiles provide relief. Terrain sources include INEGI Continental Relief 2016 for Mexico, USGS 3DEP, GMTED2010, SRTM and NOAA ETOPO1. See the [terrain credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+- The relief raster encodes square-root elevation, reserving zero for the sea. Every four game metres a profile row records elevation, left and right ridge height, left and right coastal exposure, and the smoothed lateral road offset. The renderer interpolates between samples and levels out at camp.

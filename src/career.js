@@ -1,3 +1,4 @@
+import { origin } from './geography.js'
 import { stops, clamp, random, angle } from './route.js'
 import {newTrip} from './trip.js'
 
@@ -8,6 +9,12 @@ export function profile(){
 }
 export function expedition(previous,practice=false){
   const p=newTrip()
+  p.routeStart=origin
+  p.s=origin
+  p.heading=angle(origin)
+  p.stamps=[]
+  p.chain=0
+  p.longestChain=0
   p.career=structuredClone(previous?.career || profile())
   p.manual=previous?.manual||false
   p.missions=[]
@@ -77,6 +84,7 @@ export function goals(p){
     ['clean','Smooth operator',`Finish a leg of at least 900 m with ${tier?0:1} or fewer shoulder hits.`,1],
     ['crawl','Rock crawler',`Clear ${Math.min(10,7+tier)}/10 gates on the Arroyo Seco 4×4 rock trail.`,2],
     ['nightowl','Mex-1 after dark','Drive at night and dodge a free-range cow.',2],
+    ['passport','Border to beach','Earn five road stamps in one trip.',2],
     ['complete','Land’s end','Drive to Cabo San Lucas.',2]
   ].map(([id,name,text,credits])=>({id,name,text,credits,done:p.missions.includes(id)}))
 }
@@ -116,6 +124,9 @@ export function reward(p,kind,result={}){
   }else if(kind==='cow-dodge'){
     xp=40
     hit.push('nightowl')
+  }else if(kind==='stamp'){
+    xp=30+10*Math.min(3,p.chain-1)
+    if(p.stamps.length>=5)hit.push('passport')
   }else if(kind==='arrival'){
     if(!career.places.includes(p.stop))career.places.push(p.stop)
     xp=60

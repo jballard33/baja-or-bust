@@ -146,14 +146,28 @@ export function createView(canvas) {
     ink = new T.MeshBasicMaterial({ color: 0x142f35 })
   const stripe = new T.BoxGeometry(0.42, 0.15, 0.06),
     glow = new T.BoxGeometry(3.9, 0.054, 0.43)
+  const lagoon = new T.MeshBasicMaterial({color:0x49f4ca})
+  const bay = new T.MeshBasicMaterial({color:0x37f3d4,transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide})
+  const pad = new T.PlaneGeometry(3.88,2.08)
   function markGates(list) {
     gates.clear()
-    for (const { s, lane } of list) {
+    for (const { s, lane, kind, id } of list) {
+      const color = kind === 'photo' ? lagoon : gold
       const pair = new T.Group()
       pair.position.set(road(s) + lane, elevation(s) + 0.06, -s)
+      pair.userData.stamp = id
+      if (kind === 'photo') {
+        // Follow the road grade and curve across the entire parking bay.
+        for(let i=-8;i<=8;i+=2){
+          const tile = new T.Mesh(pad, bay)
+          tile.position.set(road(s+i)-road(s),elevation(s+i)-elevation(s)+.03,-i)
+          tile.rotation.set(-Math.PI/2+Math.atan((elevation(s+i+1)-elevation(s+i-1))/2), -angle(s+i), 0, 'YXZ')
+          pair.add(tile)
+        }
+      }
       for (const k of [-1, 1]) {
         const pole = new T.Mesh(flagPole, ink),
-          banner = new T.Mesh(cloth, gold)
+          banner = new T.Mesh(cloth, color)
         pole.position.set(k * 1.94, 1.7, 0)
         banner.position.set(k * 2.2, 2.27, 0)
         pair.add(pole, banner)
@@ -164,11 +178,13 @@ export function createView(canvas) {
           pair.add(bar)
         }
       }
-      const line = new T.Mesh(glow, gold)
+      const line = new T.Mesh(glow, color)
       pair.add(line)
       gates.add(pair)
     }
   }
+  // Frame the landmark on the open side of the activity panel.
+  const arrivalYaw = [.76,.91,.74,.55,1.08]
   let time = 0,
     view = 0,
     orbit = 0.4,
@@ -281,13 +297,17 @@ export function createView(canvas) {
       q.sprite.material.opacity = (1 - q.t) * 0.53
       q.sprite.scale.setScalar(0.53 + q.t * 3.9)
     }
-    gates.children.forEach((pair, i) => (pair.visible = i >= p.gate && -pair.position.z < s + 240))
+    gates.children.forEach((pair, i) => {
+      const ahead = -pair.position.z - s
+      pair.visible = ahead < 190 && ahead >= -11 && !p.atStop && !p.finished &&
+        (p.date ? i >= p.gate : !p.practice && !p.stamps.includes(pair.userData.stamp))
+    })
     if (dt === 0 || Math.abs(a - bearing) > 1.35) bearing = a
     bearing += (a + (heading - a) * 0.64 - bearing) * ease(5.7)
     if (!dragging) {
       manual -= dt
       if (manual <= 0)
-        orbit += ((pitchState ? (pitchState.phase==='level'?.78:pitchState.phase==='fire'?.96:1.17) : camp ? 1.02 : !started ? 0.4 : view === 3 ? -0.57 : 0) - orbit) * ease(2.6)
+        orbit += ((pitchState ? (pitchState.phase==='level'?.78:pitchState.phase==='fire'?.96:1.17) : camp ? a + arrivalYaw[p.stop] : !started ? 0.4 : view === 3 ? -0.57 : 0) - orbit) * ease(2.6)
     }
     const portrait = cam.aspect < 0.9,
       hood = view === 2 && !camp
@@ -296,17 +316,17 @@ export function createView(canvas) {
     const b = bearing - offset
     const dist = hood
       ? -2.45
-      : (wide ? 15.4 : 11.8) + (portrait ? 0.82 : 0) + v * 0.026 + (pitchState ? (pitchState.phase==='fire'?-1.6:1.66) : camp ? 1.4 : zoom)
-    const ht = hood ? 2.4 : wide ? 6.35 : 4.6 + (camp ? 0 : zoom * 0.34) + clamp(v / 37) * 0.26
+      : (wide ? 15.4 : 12.72) + (portrait ? 1.2 : 0) + v * 0.026 + (pitchState ? (pitchState.phase==='fire'?-1.6:1.66) : camp ? 3.6 : zoom)
+    const ht = hood ? 2.4 : wide ? 6.35 : (camp && !pitchState ? 6.3 : 4.6) + (camp ? 0 : zoom * 0.34) + clamp(v / 37) * 0.26
     shake *= Math.exp(-dt * 6)
     const cx = x - sin(b) * dist,
       cz = z + cos(b) * dist
     const floor = ground(-cz, cx - road(-cz)) + 0.82
     cam.position.set(cx, Math.max(floor, y + ht - pitch * dist * 0.72) + shake * sin(time * 74) * 0.14, cz)
-    const downward = hood ? 0.076 : wide ? 0.184 : 0.121 + clamp(v / 14) * 0.028
+    const downward = hood ? 0.076 : wide ? 0.184 : 0.143 + clamp(v / 14) * 0.028
     cam.rotation.set(
-      -downward + pitch * 0.72,
-      -b + (pitchState ? (portrait ? 0 : -.11) : camp && cam.aspect > 1.1 ? -0.18 : 0),
+      -downward + pitch * 0.72 - (camp && !pitchState ? .064 : 0),
+      -b + (pitchState ? (portrait ? 0 : -.11) : camp && cam.aspect > 1.1 ? -.33 : 0),
       p.roll * 0.15 + sin(time * 64) * shake * 0.019,
       'YXZ',
     )
@@ -321,7 +341,7 @@ export function createView(canvas) {
       cam.rotation.y+=portrait?0:-.155
       cam.rotation.x-=.092
     }
-    cam.fov = (portrait ? 65 : 54) + clamp(v / 39) * 6
+    cam.fov = (portrait ? 65 : camp && !pitchState ? 61 : 54) + clamp(v / 39) * 6
     cam.updateProjectionMatrix()
     van.group.visible = !hood
     blob.visible = !hood
@@ -360,8 +380,8 @@ export function createView(canvas) {
       zoom = 0
       view = 0
       bearing = angle(p.s)
-      started = p.s > 0
-      orbit = started ? 0 : 0.4
+      started = p.s > (p.routeStart ?? 0)
+      orbit = p.atStop || p.finished ? bearing + arrivalYaw[p.stop] : started ? 0 : 0.4
       manual = 0
     },
   }

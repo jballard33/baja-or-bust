@@ -1,0 +1,329 @@
+#lesson,
+#road-task {
+  position: absolute;
+  border: 1px solid #fff4cc55;
+  border-radius: 14px;
+  background: linear-gradient(115deg, #0c232af5, #14353dfa);
+  box-shadow: 0 7px 20px #0319223d;
+  color: var(--paper);
+}
+#lesson {
+  --progress: var(--amber);
+  left: 50%;
+  bottom: var(--pad);
+  transform: translateX(-50%);
+  width: min(374px, 94vw);
+  padding: 10px 18px 14px;
+  overflow: hidden;
+}
+.lesson-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.lesson-meta span {
+  color: var(--amber);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+#skip-guide {
+  padding: 5px 0 5px 12px;
+  font-size: 13px;
+  color: #b9d7cf;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#lesson strong {
+  font: 800 italic 25px/1.08 'Barlow Condensed';
+  text-transform: uppercase;
+  display: block;
+}
+#lesson p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+#lesson b {
+  color: var(--amber);
+  font-size: 18px;
+}
+#lesson-meter {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  min-width: 4%;
+  background: var(--progress);
+}
+#road-task {
+  top: calc(var(--pad) + 58px);
+  right: var(--pad);
+  text-align: left;
+  gap: 10px;
+  padding: 9px 12px;
+  --light: var(--amber);
+}
+#road-task.photo-task {
+  --light: #57f4d7;
+}
+#road-task.braking {
+  border-color: #ff9969;
+  --light: #ffaf7c;
+}
+#road-task.braking #task-range {
+  color: #ffa474;
+}
+#road-task strong {
+  display: block;
+  font: 800 18px/1.1 'Barlow Condensed';
+  text-transform: uppercase;
+}
+#road-task small {
+  display: block;
+  font-size: 13px;
+  color: var(--light);
+  margin-top: 3px;
+}
+#task-mark {
+  font-size: 26px;
+  color: var(--light);
+}
+#task-range {
+  font: 800 19px/1 'Barlow Condensed';
+  padding-left: 10px;
+  border-left: 1px solid #fff3;
+}
+#panel[data-mode='briefing'] .sheet,
+#panel[data-mode='graduate'] .sheet {
+  width: min(376px, 100%);
+}
+.guide-stages {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 17px;
+}
+.guide-stages i {
+  flex: 1;
+  height: 4px;
+  background: #fff3;
+  border-radius: 3px;
+}
+.guide-stages i.on {
+  background: var(--amber);
+}
+.guide-badge {
+  font: 800 italic 18px 'Barlow Condensed';
+  color: #85f1ce;
+  text-transform: uppercase;
+}
+#panel.guided .field-title h1 {
+  font-size: clamp(24px, 3vw, 40px);
+}
+#panel.guided .crawl-card:nth-child(2) {
+  display: none;
+}
+.map-credit {
+  font-size: 12px;
+  font-weight: 500;
+  color: #e0e7d7;
+  line-height: 1.4;
+}
+.map-credit a {
+  color: inherit;
+}
+.passport-summary {
+  font-size: 15px;
+  margin-bottom: 15px;
+}
+.passport-summary b {
+  color: var(--amber);
+}
+.earned-stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.earned-stamps span {
+  font: 800 16px/1 'Barlow Condensed';
+  border: 2px solid #7eeec5;
+  padding: 6px;
+  color: #7eeec5;
+  text-transform: uppercase;
+  border-radius: 4px;
+}
+.earned-stamps span:nth-child(even) {
+  transform: rotate(-3deg);
+}
+@media (max-width: 760px), (any-pointer: coarse) {
+  #road-task {
+    top: calc(var(--pad) + 48px);
+    padding: 7px 10px;
+  }
+}
+@media (max-width: 620px) {
+  #road-task {
+    top: 126px;
+    bottom: auto;
+    right: auto;
+    left: 50%;
+    width: min(342px, 94vw);
+    transform: translateX(-50%);
+  }
+  #road-task {
+    width: max-content;
+    max-width: 94vw;
+  }
+  #toast {
+    top: 28%;
+  }
+}
+@media (max-height: 525px) and (min-width: 621px) {
+  #road-task {
+    top: 59px;
+  }
+}
+@media (max-height: 490px) {
+  #panel.guided .crawl-gauges {
+    display: none;
+  }
+}
+#snapshot {
+  position: absolute;
+  left: 50%;
+  bottom: var(--pad);
+  transform: translateX(-50%);
+  color: var(--ink);
+  background: #71ecd0;
+  font-weight: 800;
+  padding: 12px 18px;
+  border-radius: 24px;
+  gap: 8px;
+}
+@media (max-width: 960px), (any-pointer: coarse) {
+  #lesson {
+    top: calc(var(--pad) + 50px);
+    left: auto;
+    right: var(--pad);
+    transform: none;
+    bottom: auto;
+    width: 309px;
+    padding: 6px 13px 10px;
+  }
+  #lesson strong {
+    font-size: 22px;
+  }
+  #lesson p {
+    margin-top: 3px;
+    font-size: 13px;
+  }
+  #snapshot {
+    bottom: 90px;
+  }
+}
+@media (max-width: 620px) {
+  #lesson {
+    top: 126px;
+    left: 50%;
+    transform: translateX(-50%);
+    right: auto;
+    width: min(342px, 94vw);
+  }
+  #station {
+    display: none;
+  }
+  #radio {
+    width: 36px;
+    padding: 0;
+  }
+  #task-place {
+    max-width: 200px;
+  }
+  #road-task {
+    padding: 6px 10px;
+  }
+  #task-range {
+    white-space: nowrap;
+  }
+  #journal {
+    max-width: 142px;
+    line-height: 1;
+  }
+}
+@media (max-width: 430px) {
+  .logo {
+    font-size: clamp(18px, 6.4vw, 27px);
+  }
+  .toptools {
+    gap: 5px;
+  }
+  #goal {
+    max-width: 124px;
+    font-size: 17px;
+  }
+  #distance {
+    font-size: 11px;
+  }
+  #waypoint {
+    margin-top: 20px;
+  }
+  #lesson,
+  #road-task {
+    top: 115px;
+  }
+  #panel.guided .crawl-gauges {
+    top: 100px;
+    bottom: auto;
+  }
+}
+@media (max-width: 370px) {
+  .toptools .tool,
+  #radio {
+    width: 31px;
+    height: 31px;
+  }
+  #clock {
+    height: 29px;
+    font-size: 12px;
+  }
+  #lesson strong {
+    font-size: 21px;
+  }
+  #lesson p {
+    font-size: 12px;
+  }
+  #road-task {
+    gap: 5px;
+  }
+  #task-brief {
+    font-size: 12px;
+  }
+  #waypoint {
+    padding-right: 6px;
+  }
+}
+@media (max-height: 660px) and (min-width: 961px) {
+  #lesson {
+    left: auto;
+    right: var(--pad);
+    transform: none;
+    bottom: auto;
+    top: 80px;
+  }
+}
+@media (max-height: 650px) {
+  #panel[data-mode='graduate'] .sheet,
+  #panel[data-mode='briefing'] .sheet {
+    padding: 20px;
+  }
+  #panel[data-mode='graduate'] p,
+  #panel[data-mode='briefing'] p {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  #panel[data-mode='graduate'] .action,
+  #panel[data-mode='briefing'] .action {
+    min-height: 42px;
+  }
+}

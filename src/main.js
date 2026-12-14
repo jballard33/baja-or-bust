@@ -1,5 +1,8 @@
 import './style.css'
 import './field.css'
+import './guide.css'
+import { origin, approach, kilometerEnd } from './geography.js'
+import { driveStamp, stamps, instruction, nextStamp } from './passport.js'
 import {kitchenSession} from './kitchen.js'
 import {campingSession} from './camping.js'
 import {crawlSession} from './crawl.js'
@@ -8,7 +11,7 @@ import {expedition,forecast,goals,gear,equipped,knowsShrimp,purchase,level,rankT
 import { setupHud, hud, el, icon } from './hud.js'
 import { createView } from './view.js'
 import { newTrip, drive, dailyGates, dayCode, duration, advance, surface, park, isNight } from './trip.js'
-import { stops, clamp } from './route.js'
+import { stops, clamp, coast } from './route.js'
 import { RoadAudio } from './audio.js'
 import { surfSession } from './surf.js'
 import { record, encode, decode, ghostAt } from './ghost.js'
@@ -46,7 +49,18 @@ function write(key, data) {
     return false
   }
 }
-const load = () => ({ ...expedition(), ...read(saveKey, {}) })
+const guideKey = 'baja.guide.1'
+let lesson = '', savedTrip = null
+function load() {
+  const saved = read(saveKey, {})
+  const trip = { ...expedition(), ...saved }
+  // Fresh pre-update saves were parked at Ensenada. Keep all trips in progress.
+  if (saved.routeStart == null) {
+    if (saved.s === 0 && !saved.elapsed && !saved.stop && !saved.atStop) trip.s = origin
+    park(trip)
+  }
+  return trip
+}
 let p = load(),
   state = '',
   gates = [],
@@ -70,7 +84,7 @@ if (/^\d{4}-\d\d-\d\d$/.test(params.get('sprint'))) {
   target = clamp(Math.floor(Number(params.get('beat')) || 0), 0, 999999)
 }
 function save() {
-  if (p.date || p.practice) return
+  if (p.date || p.practice || savedTrip) return
   const copy = { ...p }
   park(copy)
   write(saveKey, copy)
@@ -92,7 +106,7 @@ function switchState(next) {
   mini?.dispose?.()
   mini=null
   state=next
-  panel.classList.remove('field')
+  panel.classList.remove('field','guided')
   panel.dataset.mode=next
   clearKeys()
   el('toast').classList.remove('on')
@@ -123,25 +137,87 @@ function supplies() {
   )
 }
 const resume = () => switchState('drive')
+function startGuide(replay = false) {
+  if (replay) {
+    save()
+    savedTrip = p
+    p = expedition(savedTrip)
+  }
+  lesson = 'road'
+  el('lesson').hidden = false
+  view.reset(p)
+  resume()
+}
+function endGuide() {
+  write(guideKey,true)
+  lesson = ''
+  el('lesson').hidden = true
+  if (savedTrip) {
+    p = savedTrip
+    savedTrip = null
+    view.reset(p)
+  }
+}
+function skipGuide(){
+  endGuide()
+  home()
+}
+function stages(n) {
+  return '<div class="guide-stages">'+[1,2,3].map(i=>'<i class="'+(i<=n?'on':'')+'"></i>').join('')+'</div>'
+}
+function trailLesson(score) {
+  park(p)
+  save()
+  lesson = 'trail'
+  el('lesson').hidden = true
+  sheet('briefing',score===null?'Try that gate again':'First rock crawl',icon('trail')+'Quick start · 2 / 3',
+    stages(2)+'<div class="guide-badge">'+(score===null?'Trail gate missed':score?'Harbor Drive · +'+score+' pts':'Harbor Drive · Gate missed')+'</div>'+
+    '<p>Try the first 17 m of Arroyo Seco. Keep <b>4-LO</b> engaged, hold ↑ and ease right between the flags. Use <b>C</b> to spot a wheel or <b>R</b> to winch out.</p>'+
+    button('learncrawl','Try the rock crawl','Enter',true,false,'trail')+
+    button('learnshare','Skip to sharing')+button('skipguide','Back to the drive'),false)
+}
+function shareLesson(hit) {
+  lesson = 'share'
+  sheet('graduate','Race a friend',icon('flag')+'Quick start · 3 / 3',
+    stages(3)+(hit?'<div class="guide-badge">First trail gate cleared!</div>':'')+
+    '<p>Send a friend the same nine gates. Finish a <b>Daily run</b> first to include your time and a ghost they can race.</p>'+
+    button('share','Copy daily challenge','',false,false,'timer')+
+    '<p>Open the map with <b>M</b> or tap it. Camps let you surf, cook and sleep. Earn five stamps for two gear credits in your <b>journal (J)</b>.</p>'+
+    button('skipguide',savedTrip?'Return to your trip':'Drive to the border','Enter',true,false,'right')+
+    button('learnrace','Start a daily run'),false)
+}
+function passport() {
+  const next = nextStamp(p)
+  sheet('passport','Road passport',icon('flag')+p.stamps.length+' / '+stamps.length+' stamps · '+p.score+' pts',
+    '<p>Cross the gold flags in the marked lane. Watch the speed target. Stop inside a turquoise box for a photo stamp.</p>'+
+    '<div class="passport-summary">Best streak <b>'+p.longestChain+'</b> · Chain stamps for up to <b>4× points</b>. Five stamps earn two gear credits.</div>'+
+    (next?'<div class="job-card"><strong>'+next.name+' · '+Math.max(0,Math.ceil(next.s-p.s))+' m</strong><p>'+instruction(next)+'</p></div>':'')+
+    (p.stamps.length?'<div class="earned-stamps">'+p.stamps.map(id=>'<span>'+stamps[id].name+'</span>').join('')+'</div>':'')+
+    button('close','Back to the trip','',true)+button('sharecard','Copy trip recap','',false,false,'trophy')+
+    button('journal','Goals & gear','J',false,false,'book'))
+}
 function home() {
+  if(lesson) endGuide()
   if (p.incident) incident(p.incident)
   else if (p.finished) finish()
   else if (p.atStop) camp()
   else resume()
 }
 function pause() {
+  if(lesson) endGuide()
   save()
   sheet(
     'pause',
     'Parked up',
     icon('pause') + (p.date ? 'Punta Baja Sprint' : 'Baja or Bust · Day ' + p.day),
     button('close', 'Resume drive', 'Esc', true) +
+      (!p.date ? button('guide','Play quick tutorial','≈ 30 sec',false,false,'flag') : '') +
       button('map', 'Baja map & supplies', 'M', false, false, 'map') +
       (!p.date?button('journal','Trip journal & gear','J',false,false,'book')+button('trail','Arroyo Seco 4×4 trail','Rock crawl',false,false,'trail')+button('nightrun',isNight(p)?'Skip to sunrise':'Drive at night (Mex-1)',isNight(p)?'Safe':'Watch for cattle',false,false,'moon')+button('beach','Beach day','Free play',false,false,'wave'):'')+
       (p.date
         ? button('race', 'Restart sprint') + button('tour', 'Back to road trip')
         : button('daily', 'Daily run', 'Race a friend', false, false, 'timer')) +
-      button('sharecard', 'Copy X share card', 'Text', false, false, 'trophy') +
+      button('sharecard', 'Copy trip recap', 'Text', false, false, 'trophy') +
       button('photo', 'Save postcard', 'PNG', false, false, 'camera') +
       button('recover', 'Return to the road', p.date ? '+3 seconds' : '') +
       (!p.date ? button('assist', 'Steering assist', p.manual ? 'Light' : 'Standard') : '') +
@@ -154,7 +230,7 @@ function help() {
     'help',
     'Driving controls',
     'Behind the wheel',
-    `<p>Hold ↑ to accelerate. Steer with ← and →. Hold ↓ to brake, then reverse. Space is the handbrake on the highway and toggles 4-LO / 4-HI on the Arroyo Seco rock trail. WASD also works.</p><p>Tap C to switch views (including Spotter wheel view on the 4×4 trail), or drag to orbit the van and scroll to zoom. M opens the Baja peninsula map. J opens goals, gear & paint. Esc pauses.</p><p>On touch screens, hold the arrow buttons. Tap the map or speedometer to see supplies.</p><p>The van parks automatically at each stop. Dirt and sand wear your tires faster. Low energy reduces acceleration. Choose light steering assist in the pause menu for more control through bends.</p>` +
+    `<p>Hold ↑ to accelerate. Steer with ← and →. Hold ↓ to brake, then reverse. Space is the handbrake on the highway and toggles 4-LO / 4-HI on the Arroyo Seco rock trail. WASD also works.</p><p>Tap C to switch views (including Spotter wheel view on the 4×4 trail), or drag to orbit the van and scroll to zoom. M opens the Baja peninsula map. J opens your road passport, goals, gear & paint. Esc pauses.</p><p>On touch screens, hold the arrow buttons. Tap the map or speedometer to see supplies.</p><p>The van parks automatically at each stop. Dirt and sand wear your tires faster. Low energy reduces acceleration. Choose light steering assist in the pause menu for more control through bends.</p>` +
       button('pause', 'Back to pause', '', true),
   )
 }
@@ -171,17 +247,23 @@ function map() {
     )
     return
   }
-  const items = stops
+  const itinerary = [...approach, ...stops]
+  const upNext = itinerary.find(st => st.s > p.s)
+  const items = itinerary
     .map(
-      (stop, i) =>
-        `<li class="${p.finished || i < p.stop ? 'done' : i === p.stop ? 'current' : ''}">${stop.name}<small>${p.finished || i < p.stop ? 'Visited' : Math.ceil(Math.max(0, stop.s - p.s)) + ' m'}</small></li>`,
+      stop => {
+        const done = stop.s <= p.s
+        return `<li class="${done ? 'done' : upNext === stop ? 'current' : ''}">${stop.name}<small>${realKm(stop.s).toLocaleString('en-US')} km · ${done ? 'Visited' : stop.kind}</small></li>`
+      },
     )
     .join('')
   sheet(
     'map',
-    'Baja California',
-    icon('map') + `Baja or Bust · Day ${p.day} · ${realKm(p.s)} km`,
-    `<canvas id="baja-chart" class="baja-map" width="680" height="720"></canvas>
+    'San Diego to Cabo',
+    icon('map') + `Baja or Bust · Day ${p.day} · ${realKm(p.s)} / ${kilometerEnd} km`,
+    `<canvas id="baja-chart" class="baja-map" width="584" height="760"></canvas>
+    <div class="map-credit">Route © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · OSRM · Natural Earth · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen terrain</a> · INEGI continental relief (2016), USGS, NOAA. The road is compressed for play. The crawl is fictional.</div>
+    ${button('passport','Road passport',p.stamps.length+' / '+stamps.length,false,false,'flag')}
     <p>${formatCoords(bajaCoords(p.s))} · ${activeRig(p).name} · ${p.spare} spare · ${Math.floor(p.wear)}% wear · ${p.score} pts</p>
     <ul class="route">${items}</ul>${supplies()}` +
       button('close', p.atStop ? 'Back to camp' : 'Keep driving', 'M', true) +
@@ -319,7 +401,7 @@ function journal(tab='goals'){
   const lv=level(p)
   const tabs=['goals','gear','rig','paint','records'].map(k=>`<button data-action="${k}" class="${k===tab?'chosen':''}">${k}</button>`).join('')
   const content={
-    goals:()=>'<p>Complete each goal once per trip to earn permanent gear. Goals get tougher on later trips.</p>'+goals(p).map(g=>`<div class="mission ${g.done?'achieved':''}"><b>${g.done?'✓':'+'+g.credits}</b><div>${g.name}<small>${g.text}</small></div></div>`).join(''),
+    goals:()=>button('passport','Road passport',p.stamps.length+' / '+stamps.length,false,false,'flag')+'<p>Complete each goal once per trip to earn permanent gear. Goals get tougher on later trips.</p>'+goals(p).map(g=>`<div class="mission ${g.done?'achieved':''}"><b>${g.done?'✓':'+'+g.credits}</b><div>${g.name}<small>${g.text}</small></div></div>`).join(''),
     gear:()=>'<p>Gear stays equipped on future road trips and mounts visibly on your rig. The daily sprint always uses the stock rig.</p>'+gear.map(g=>`<div class="mission"><div>${g.name}<small>${g.description}</small></div><button data-buy="${g.id}" ${equipped(p,g.id)||c.credits<g.cost?'disabled':''}>${equipped(p,g.id)?'Fitted':g.cost+' credits'}</button></div>`).join(''),
     rig:()=>'<p>Unlock and drive three distinct 3D Baja overland rigs. Preview updates live behind the panel.</p><div class="paint-list">'+rigCatalog.map(r=>{
       const owned=ownsRig(p,r.id), active=(c.rig||'sprinter')===r.id, canUnlock=lv>=r.level||c.credits>=r.cost
@@ -333,7 +415,7 @@ function journal(tab='goals'){
     records:()=>`<div class="record-grid">${[['Trips to Cabo',c.trips],['Best trip',c.bestTrip],['Best ride',c.bestRide],['Best 4×4 crawl',c.bestCrawl||0],['Best skillet',c.bestDish+'%'],['Cows dodged',c.cowsDodged||0],['Jobs delivered',c.jobs||0],['Daily streak',(c.streak||1)+'d']].map(([k,n])=>`<div><strong>${n}</strong>${k}</div>`).join('')}</div>
       <div class="stamps">${stops.map((s,i)=>`<span class="${c.places.includes(i)?'visited':''}">${s.name}</span>`).join('')}</div>
       ${(c.dishes&&c.dishes.length)?'<p class="note">Camp Cookbook: '+c.dishes.join(' · ')+'</p>':''}
-      ${button('sharecard','Copy X share card','Stats + emoji',false,false,'trophy')}`
+      ${button('sharecard','Copy trip recap','Stats + emoji',false,false,'trophy')}`
   }
   sheet(tab==='paint'||tab==='rig'?'paint':'journal','Trip journal',icon('map')+`${rankTitle(p)} · Trip ${p.outing}`,
     `<div class="level-row">Level ${lv} <progress max="400" value="${c.xp%400}"></progress> ${c.xp} XP</div>
@@ -345,11 +427,13 @@ function beach(){
   view.reset(p)
   camp()
 }
-function crawl(standalone=false){
+function crawl(standalone=false, training=false){
   if(standalone){
     save()
     p=expedition(p,true)
     p.stop=2
+    p.s=stops[p.stop].s
+    park(p)
     view.reset(p)
   }
   fullScreen('crawl',`<div class="field-title"><div class="tag">${icon('trail')} Arroyo Seco · 4×4 Rock Trail</div><h1 id="crawl-gates">0/10 gates</h1><span id="crawl-stats">0% · 0:00.00</span></div>
@@ -369,7 +453,17 @@ function crawl(standalone=false){
       <button class="tool" data-action="crawlcam" style="width:auto">${icon('camera')}<span id="crawl-cam">Chase (C)</span></button>
       <button class="tool" data-action="crawlwinch" style="width:auto"><span>Winch +3s (R)</span></button>
     </div></div>`)
+  if(training) {
+    lesson='crawl'
+    panel.classList.add('guided')
+    panel.querySelector('.field-title .tag').textContent='Quick start · 2 / 3'
+    const quit=panel.querySelector('.quit')
+    quit.dataset.action='learnshare'
+    quit.setAttribute('aria-label','Skip to sharing')
+    quit.title='Skip to sharing'
+  }
   mini=crawlSession({renderer:view.renderer,rigId:p.career?.rig||'sprinter',gear:p.career?.gear||[],paintIndex:p.career?.paint||0,tires:equipped(p,'tires'),cue,done:r=>{
+    if (training) return shareLesson(r.hits>0)
     const note=reward(p,'crawl',r)
     p.score+=r.score
     if(!p.practice){
@@ -502,7 +596,7 @@ function race() {
 function tour(reset = false) {
   view.positionGhost(null, p)
   p = reset ? expedition(p) : load()
-  view.markGates([])
+  view.markGates(stamps)
   view.reset(p)
   save()
   home()
@@ -532,8 +626,8 @@ function finish() {
       'finish',
       'Cabo San Lucas',
       icon('trophy') + 'Land’s end · Day ' + p.day,
-      `<p>${stops.at(-1).blurb}</p><div class="result">${p.score} PTS</div><p>${rankTitle(p)} · Five stops · ${p.surfTurns} surf turns · $${p.cash} left${p.cowsDodged?' · '+p.cowsDodged+' night cows dodged':''}</p><p class="note">${p.missions.length}/${goals(p).length} goals · ${p.career.credits} gear credits. Keep your rig and tackle tougher goals with a new surf forecast.</p>` +
-        button('sharecard', 'Copy X share card', 'Text', true, false, 'trophy') +
+      `<p>${stops.at(-1).blurb}</p><div class="result">${p.score} PTS</div><p>${rankTitle(p)} · Five stops · ${p.stamps.length} stamps · ${p.surfTurns} surf turns · $${p.cash} left${p.cowsDodged?' · '+p.cowsDodged+' night cows dodged':''}</p><p class="note">${p.missions.length}/${goals(p).length} goals · ${p.career.credits} gear credits. Keep your rig and tackle tougher goals with a new surf forecast.</p>` +
+        button('sharecard', 'Copy trip recap', 'Text', true, false, 'trophy') +
         button('photo', 'Save trip postcard', 'PNG', false, false, 'camera') +
         button('daily', 'Try the daily run') +
         button('journal','Trip journal & gear')+button('new', 'Next road trip','Keep gear & records'),
@@ -544,6 +638,12 @@ function finish() {
 
 const actions = {
   close: home,
+  passport,
+  guide:()=>startGuide(true),
+  skipguide:skipGuide,
+  learncrawl:()=>crawl(false,true),
+  learnshare:()=>shareLesson(false),
+  learnrace:()=>{endGuide();race()},
   pause,
   map,
   help,
@@ -568,7 +668,7 @@ const actions = {
     const text=tripShareText(p)
     try{
       await navigator.clipboard.writeText(text)
-      toast('X share card copied!')
+      toast('Trip recap copied!')
     }catch{
       window.prompt('Copy your Baja or Bust card for X',text)
     }
@@ -628,7 +728,9 @@ const actions = {
     const text = challengeText(p.date ? p : { date }, best(), ghost)
     try {
       await navigator.clipboard.writeText(text)
-      toast('Challenge copied')
+      toast('Challenge copied · Paste it in a message')
+      const label = panel.querySelector('[data-action="share"] span')
+      if (label) label.textContent = 'Copied! Send to a friend'
     } catch {
       window.prompt('Copy your challenge', text)
     }
@@ -689,10 +791,13 @@ function soundIcon() {
 function act(name) {
   audio.cue('click')
   if (state === 'incident') resolve(name)
-  else actions[name]?.()
+  else {
+    if(lesson==='road' && ['map','journal','passport','pause','daily','trail','beach'].includes(name)) endGuide()
+    actions[name]?.()
+  }
 }
 for (const [id, name] of Object.entries({
-  trail:'trail',beach:'beach',journal:'journal',map: 'map',
+  snapshot:'photo','skip-guide':'skipguide','road-task':'passport',trail:'trail',beach:'beach',journal:'journal',map: 'map',
   waypoint: 'map',
   dash: 'map',
   clock: 'map',
@@ -732,19 +837,24 @@ window.addEventListener('keydown', (e) => {
   unlock()
   if (keys[e.code]) {
     e.preventDefault()
-    if(state==='drive'||mini)press(keys[e.code])
+    if(!e.repeat && (state==='drive'||mini))press(keys[e.code])
   }
   if (e.repeat) return
+  if (e.code === 'Enter' && !e.target.closest?.('button')) {
+    if(state==='briefing') act('learncrawl')
+    else if(state==='graduate') skipGuide()
+  }
   if (e.code === 'Escape' || e.code === 'KeyP') {
-    if (state === 'drive') pause()
+    if (lesson) skipGuide()
+    else if (state === 'drive') pause()
     else if (!['incident', 'camp', 'finish'].includes(state)) home()
   }
   if (e.code === 'KeyM') {
-    if ((state === 'drive' || state === 'camp')&&!p.practice) map()
+    if ((state === 'drive' || state === 'camp')&&!p.practice) act('map')
     else if (state === 'map') home()
   }
   if(e.code==='KeyJ'&&!p.date&&!p.practice){
-    if(['drive','camp','finish'].includes(state))journal()
+    if(['drive','camp','finish'].includes(state))act('journal')
     else if(state==='journal'||state==='paint')home()
   }
   if (e.code === 'KeyC') {
@@ -830,8 +940,24 @@ function loop(now) {
       view.positionGhost(ghostAt(opponent, p.elapsed), p)
     }
     for (let remaining = dt; remaining > 0 && state === 'drive'; remaining -= 1 / 100) {
+      const before = p.s
       const code = drive(p, input, Math.min(0.01, remaining), gates)
       if (code) event(code)
+      if (state !== 'drive') break
+      const result = driveStamp(p,before)
+      if (result) {
+        cue(result.miss?'error':'success')
+        if (lesson==='road') trailLesson(result.points)
+        else {
+          if (!result.miss && result.st.kind==='photo') {
+            park(p)
+            clearKeys()
+          }
+          toast(result.miss ? result.miss + ' · Reverse to retry' :
+            result.st.name + ' · +' + result.points + ' pts · ' + result.note)
+          save()
+        }
+      }
     }
     if (now - lastSave > 1800 && p.speed) {
       save()
@@ -851,17 +977,23 @@ function loop(now) {
       if(el('ride-chain'))el('ride-chain').textContent=status.chain||''
       surfTube=status.tube||0
     }else if(state==='crawl'&&status){
-      el('crawl-gates').textContent=status.gates+' gates'
-      el('crawl-stats').textContent=`${status.progress}% · ${duration(status.elapsed)}`
-      el('crawl-gear').textContent=status.gear
-      el('crawl-toggle').textContent=status.gear
-      el('crawl-speed').textContent=status.speed+' km/h'+(status.sand?' · Sand':'')
-      el('crawl-hull').textContent=status.integrity+'%'
-      el('crawl-pitch').textContent='P '+(status.pitch>=0?'+':'')+status.pitch+'°'
-      el('crawl-roll').textContent='R '+(status.roll>=0?'+':'')+status.roll+'°'
-      el('crawl-tip').textContent=status.hint
-      el('crawl-gear-card').classList.toggle('low',status.gear==='4-LO')
-      el('crawl-hull-card').classList.toggle('warn',status.integrity<55)
+      if (lesson==='crawl' && status.gate) {
+        if(status.hits) shareLesson(true)
+        else trailLesson(null)
+      } else {
+        el('crawl-gates').textContent=lesson==='crawl'?'First gate · '+Math.floor(status.distance)+'/17 m':status.gates+' gates'
+        el('crawl-stats').textContent=lesson==='crawl'?'Arroyo Seco':`${status.progress}% · ${duration(status.elapsed)}`
+        el('crawl-gear').textContent=status.gear
+        el('crawl-toggle').textContent=status.gear
+        el('crawl-speed').textContent=status.speed+' km/h'+(status.sand?' · Sand':'')
+        el('crawl-hull').textContent=status.integrity+'%'
+        el('crawl-pitch').textContent='P '+(status.pitch>=0?'+':'')+status.pitch+'°'
+        el('crawl-roll').textContent='R '+(status.roll>=0?'+':'')+status.roll+'°'
+        el('crawl-tip').textContent=lesson==='crawl'?
+          (status.gear==='4-LO'?'Hold ↑ · Aim just right · C spotter · R winch':'Tap 4-HI or Space to return to 4-LO'):status.hint
+        el('crawl-gear-card').classList.toggle('low',status.gear==='4-LO')
+        el('crawl-hull-card').classList.toggle('warn',status.integrity<55)
+      }
     }
   }
   taps.clear()
@@ -882,7 +1014,7 @@ function loop(now) {
       : 850 + Math.min(1, speed / 5) * 1200 + (speed % 6.4) * 198 + (input.forward ? 370 : 0),
     throttle: input.forward ? 1 : 0,
     surface: state === 'crawl' ? 'dirt' : surface(p),
-    coast: 0.86,
+    coast: state==='crawl'?0:coast(p.s),
     mode:
       state === 'crawl'
         ? 'drive'
@@ -903,8 +1035,10 @@ function loop(now) {
 recordStreak(p, dayCode())
 radioLabel()
 soundIcon()
+view.markGates(stamps)
 view.reset(p)
 home()
 if (challenge) daily()
+else if (!read(guideKey, false) && p.s===origin && state==='drive') startGuide()
 document.fonts.ready.then(() => hud(p))
 requestAnimationFrame(loop)

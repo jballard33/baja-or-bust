@@ -1,3 +1,5 @@
+import { buildCorridor } from './corridor.js'
+import { origin } from './geography.js'
 import * as T from 'three'
 import { createProps } from './props.js'
 import { createTodos } from './todos.js'
@@ -15,7 +17,7 @@ import {
   stops,
   ground,
   random,
-  shoulder,
+  shoulder, urban, shore,
   edge,
   beach,
   clamp,
@@ -85,7 +87,7 @@ function buildCamp(stop, id) {
   const y = ground(s, -12) - 0.14
   if (id === 3) {
     const town = createTodos()
-    town.position.set(road(s + 14) - 21.5, ground(s + 12, -14) - 0.12, -s - 18)
+    town.position.set(road(s) - 24.5, ground(s, -14) - 0.06, -s - 18)
     town.rotation.y = 0.22
     return town
   }
@@ -124,6 +126,7 @@ export function createWorld(scene) {
   const sand = trackTexture(true),
     paved = trackTexture()
   const soil = new T.MeshLambertMaterial({ map: sand, vertexColors: true, side: T.DoubleSide })
+  const concrete = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const asphalt = new T.MeshLambertMaterial({ map: paved, side: T.DoubleSide })
   const foam = new T.MeshBasicMaterial({
     color: 0xe5fff6,
@@ -142,7 +145,7 @@ export function createWorld(scene) {
   })
   const all = []
   const span = 160
-  for (let idx = -2; idx <= 31; idx++) {
+  for (let idx = Math.floor((origin - 40) / span); idx <= 31; idx++) {
     const start = idx * span,
       end = start + span,
       rng = random(idx * 1171 + 692)
@@ -151,6 +154,7 @@ export function createWorld(scene) {
       dabs = strip(),
       land = strip(),
       roadway = strip(),
+      pavement = strip(),
       waves = strip(),
       dirtway = strip()
     const temp = new T.Object3D()
@@ -177,52 +181,35 @@ export function createWorld(scene) {
       }
     }
     const sides = (s) => {
-      const b = beach(s),
-        e = edge(s),
-        w = shoulder(s)
-      return [
-        -b - 17,
-        -b - 5,
-        -b + 3,
-        -b + 6,
-        -b + (b - e) * 0.5,
-        -e,
-        -w,
-        -4.8,
-        0,
-        4.8,
-        w,
-        w + 2,
-        w + 5,
-        w + 9,
-        w + 14,
-        w + 21,
-        w + 32,
-        w + 48,
-        w + 78,
-        w + 110,
-        w + 160,
-        w + 226,
-      ]
+      const w = shoulder(s), e = edge(s)
+      const bank = side => {
+        const b = beach(s, side)
+        // Keep a fixed number of vertices across coast/inland transitions.
+        return [4.8,w,e, ...[.07,.15,.28,.44,.63,.82,1].map(t => e + t*(b-e-5)), b, b+24, b+84]
+          .map(d => d * side)
+      }
+      return [...bank(-1).reverse(),0,...bank(1)]
     }
-    const colors = [
-      0xfff9d1, 0xfff9dc, 0xffeed6, 0xf0b48a, 0xeeb088, 0xffd9ad, 0xffebc8, 0xffe5c7, 0xffe5c7, 0xffebca,
-      0xffe5b3, 0xffdcaa, 0xf7bd8b, 0xf5a886, 0xfcc294, 0xf7a882, 0xfabb91, 0xf4a27e, 0xf0b093, 0xf4a782,
-      0xe9a284,
-    ]
     const loc = (s, d, y = 0) => [road(s) + d, ground(s, d) + y, -s]
     for (let s = start; s < end; s += 2) {
       const next = s + 2,
         l = sides(s),
         r = sides(next)
       for (let j = 0; j < l.length - 1; j++) {
-        land.quad(
+        const side = j < 13 ? -1 : 1
+        const index = side < 0 ? 12 - j : j - 13
+        const tint = urban(s) && index < 3 ? 0xcac3ba :
+          index < 2 ? 0xffe7c0 : shore(s,side) > .58 ? 0xffe9bb :
+          s < 450 ? 0xded6a0 : s > 3200 ? 0xe8c994 : 0xf5b488
+        const walk = urban(s) && index < 4
+        const mesh = walk ? pavement : land
+        mesh.quad(
           loc(s, l[j]),
           loc(s, l[j + 1]),
           loc(next, r[j + 1]),
           loc(next, r[j]),
-          colors[j],
-          j >= 6 && j <= 10 ? 1 : 0.91 + 0.16 * rng(),
+          walk ? (index === 1 ? 0x898a7e : 0xcec5b0) : tint,
+          walk ? .88 + .07 * rng() : index < 2 ? 1 : 0.91 + 0.16 * rng(),
         )
       }
       const path = dirt(s) ? dirtway : roadway
@@ -233,25 +220,32 @@ export function createWorld(scene) {
         [1, next / 10],
         [0, next / 10],
       ])
-      for (let j = 0; j < 3; j++) {
-        const at = (q, r) => [road(q) - beach(q) - j * 6 - r - sin(q * 0.37 + j) * 1.05, 0.06, -q]
+      for (const side of [-1,1]) {
+        if (shore(s,side) < .32) continue
+        for (let j = 0; j < 3; j++) {
+        const at = (q, r) => [road(q) + side*(beach(q,side) + j * 6 + r + sin(q * .37 + j) * 1.05), .06, -q]
         const width = 1.48 + 0.95 * sin(s * 0.5 + j)
         if (j === 0 || rng() > 0.23)
           waves.quad(at(s, 0), at(s, width), at(next, width * 0.82), at(next, 0.1), 0xffffff)
+        }
       }
     }
     group.add(land.mesh(soil), roadway.mesh(asphalt), dirtway.mesh(soil))
+    if(start<42) group.add(pavement.mesh(concrete))
     const wave = waves.mesh(foam)
     group.add(wave)
     group.userData.wave = wave
+    buildCorridor(group,start,end,rng,put)
     const wires = []
     for (let s = start; s < end; s++) {
-      const safe = stops.some((p) => s > p.s - 22 && s < p.s + 42)
+      if (urban(s)) continue
+      const inland = shore(s,1) > shore(s,-1) ? -1 : 1
+      const safe = stops.some((p) => s > p.s - 34 && s < p.s + 64)
       if (!safe && s % 16 === 0) {
         put('marker', s, -5.44, 1, -angle(s))
         if (s % 32 === 0) put('marker', s, 5.44, 1, -angle(s))
       }
-      if (s % 40 === 0) {
+      if (s % 40 === 0 && s >= 0) {
         const x = (t) => road(t) + 8.7
         put('pole', s, 8.7, 1, 0)
         for (const k of [-1, 0, 1]) {
@@ -268,12 +262,12 @@ export function createWorld(scene) {
       }
       if (s % 6 === 0 && abs(s) > 6 && !safe && angle(s + 16) - angle(s - 6) < -0.4 && !dirt(s))
         put('chevron', s, 5.82, 1, -angle(s) - 0.2)
-      if (!safe && rng() < 0.15) put('cactus', s + rng(), 7 + rng() * 9, 0.6 + rng() * 0.9)
+      if (s>350 && !safe && rng() < 0.15) put('cactus', s + rng(), inland*(7 + rng() * 9), 0.6 + rng() * 0.9)
       if (!safe && rng() < 0.037 && abs(s) > 30) put('palm', s, -6.7 - rng() * 2, 0.6 + rng() * 0.6)
-      if (!safe && rng() < 0.048 && abs(s) > 27) put('cactus', s, -6.35 - rng() * 2, 0.6 + rng() * 0.6)
-      if (rng() < 0.05) put('palm', s, -beach(s) + 5, 0.55 + rng() * 0.7)
+      if (s>250 && !safe && rng() < 0.048 && abs(s) > 27) put('cactus', s, -6.35 - rng() * 2, 0.6 + rng() * 0.6)
+      if (!safe && shore(s,-inland)>.68 && rng() < 0.05) put('palm', s, -inland*(beach(s,-inland) - 8), 0.55 + rng() * 0.7)
       for (let j = 0; j < 6; j++) {
-        const d = rng() < 0.32 ? -5.28 - rng() * 5 : 5.25 + Math.pow(rng(), 1.6) * 25
+        const d = inland*(rng() < 0.32 ? -5.28 - rng() * 5 : 5.25 + Math.pow(rng(), 1.6) * 25)
         if (safe && d < 0) continue
         const type = ['grass', 'grass', 'scrub', 'rock', 'prickly', 'yucca', 'rock', 'scrub'][
           (rng() * 8) | 0
@@ -285,21 +279,21 @@ export function createWorld(scene) {
         const d = (rng() > 0.5 ? 1 : -1) * (4.83 + rng() * 1.9)
         put('rock', s + rng(), d, 0.055 + rng() * 0.22, 6 * rng(), -0.02, 0.46)
       }
-      if (rng() < 0.57) {
+      if (!safe && rng() < 0.57) {
         const size = 1 + rng() * 5,
           d = 11 + rng() * 23
-        put('rock', s, d, size, rng() * 6, -size * 0.31, 0.6 + rng())
+        put('rock', s, d * inland, size, rng() * 6, -size * 0.31, 0.6 + rng())
       }
-      if (rng() < 0.24) {
+      if (!safe && rng() < 0.24) {
         const size = 2 + rng() * 6
         put('rock', s, -edge(s) - rng() * 11, size, rng() * 6, -size * 0.47, 1.33)
       }
-      if ((s % 163 === 0 && s !== 0) || s === 83) {
+      if (!safe && s % 163 === 0 && shore(s,-inland)>.65) {
         for (let j = 0; j < 5; j++)
           put(
             'rock',
             s - 4 + rng() * 16,
-            -beach(s) - 14 - rng() * 29,
+            -inland*(beach(s,-inland) + 14 + rng() * 29),
             4 + rng() * 10,
             rng() * 6,
             2,
@@ -307,17 +301,11 @@ export function createWorld(scene) {
           )
       }
     }
-    if (!idx) {
-      put('palm', 7, -8.65, 1.16, 1)
-      put('palm', 14, -8.5, 0.79, 4)
-      put('cactus', 8, 6.8, 1.28, 1.7)
-      put('prickly', 5, 6.25, 1.42, 2.1)
-    }
     for (const [id, p] of stops.entries()) {
       if (p.s >= start && p.s < end) {
         group.add(buildCamp(p, id))
-        put('palm', p.s - 1, -13, 1.3)
-        put('palm', p.s + 10, -8, 0.93)
+        if(id !== 3) put('palm', p.s - 9, -18, 1.15)
+        put('palm', p.s + 24, -8, 0.93)
       }
       for (const s of [id ? stops[id - 1].s + 70 : 23, p.s - 88]) {
         if (s < start || s >= end) continue
@@ -340,7 +328,8 @@ export function createWorld(scene) {
         group.add(signGroup)
       }
     }
-    group.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(wires), wire), dabs.mesh(shadow))
+    if (wires.length) group.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(wires), wire))
+    group.add(dabs.mesh(shadow))
     for (const [type, items] of Object.entries(inst)) {
       const template = props[type].children[0]
       const m = new T.InstancedMesh(template.geometry, template.material, items.length)
@@ -394,7 +383,7 @@ export function createWorld(scene) {
     const p = s + 9
     sun.target.position.set(road(p), elevation(p), -p)
     sun.position.copy(sun.target.position).add(new T.Vector3(-52, 51 - 20 * dusk, -27))
-    sun.intensity = 2.18 - 0.2 * dusk
+    sun.intensity = 2.34 - 0.22 * dusk
     sun.color.setRGB(1, 0.77 - 0.41 * dusk, 0.52 - 0.36 * dusk)
     hemi.color.setRGB(0.98 - 0.43 * dusk, 0.99 - 0.56 * dusk, 1 - 0.34 * dusk)
     scene.fog.color.setRGB(1, 0.72 - 0.35 * dusk, 0.49 - 0.23 * dusk)
@@ -405,6 +394,7 @@ export function createWorld(scene) {
     hemi.color.lerp(moonlight,night)
     hemi.groundColor.setRGB(.98-.92*night,.54-.47*night,.29-.175*night)
     scene.fog.color.lerp(nightFog,night)
+    scene.fog.density = .0053 + .0018 * night
     sky(cam, t, dusk, s,night)
   }
 }

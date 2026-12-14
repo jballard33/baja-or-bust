@@ -2,12 +2,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bajaCoords, stopCoords, startCoord, realKm, formatCoords } from '../src/baja-map.js'
 import { stops } from '../src/route.js'
+import { origin, approach } from '../src/geography.js'
 import { newCrawlState, stepCrawl, crawlScore } from '../src/crawl.js'
 import { gates, length, path } from '../src/crawl-track.js'
 import { expedition, choosePaint, jobOffer, acceptJob, settleJob, reward } from '../src/career.js'
 
-test('baja map coordinates match real peninsula towns from Ensenada to Cabo', () => {
-  const start = bajaCoords(0)
+test('baja map coordinates match real peninsula towns from San Diego to Cabo', () => {
+  const start = bajaCoords(origin)
+  assert.ok(Math.abs(start[0] + 117.164) < 0.005 && Math.abs(start[1] - 32.706) < 0.005)
+  const border = bajaCoords(approach[1].s)
+  assert.ok(Math.abs(border[0] + 117.035) < 0.005 && Math.abs(border[1] - 32.542) < 0.005)
+  assert.deepEqual(
+    approach.map((a) => realKm(a.s)),
+    [0, 25, 29, 38, 65, 106, 148],
+  )
   assert.ok(Math.hypot(start[0] - startCoord[0], start[1] - startCoord[1]) < 0.08)
   stops.forEach((st, i) => {
     const pt = bajaCoords(st.s)
@@ -16,8 +24,12 @@ test('baja map coordinates match real peninsula towns from Ensenada to Cabo', ()
       `Stop ${st.name} coordinate mismatch`,
     )
   })
-  assert.equal(realKm(0), 0)
-  assert.equal(realKm(stops.at(-1).s), 1560)
+  assert.deepEqual(
+    stops.map((stop) => realKm(stop.s)),
+    [414, 1027, 1585, 2048, 2125],
+  )
+  assert.deepEqual(bajaCoords(-2000), start)
+  assert.deepEqual(bajaCoords(5000), stopCoords.at(-1))
   assert.match(formatCoords(bajaCoords(3560)), /23\.\d+°N, 110\.\d+°W/)
 })
 

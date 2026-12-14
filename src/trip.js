@@ -117,8 +117,8 @@ export function drive(p, input, dt, gates = []) {
   p.roll += (-p.steer * clamp(speed / 18) * 0.06 - p.roll) * decay(6)
   const s = p.s + delta * cos(a + p.slip)
   p.x += delta * sin(a + p.slip) - (road(s) - road(p.s))
-  p.s = Math.max(0, s)
-  if (p.s === 0 && v < 0) {
+  p.s = Math.max(p.routeStart ?? 0, s)
+  if (p.s === (p.routeStart ?? 0) && v < 0) {
     p.speed = 0
     p.x = clamp(p.x, -4, 4)
   }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { random, clamp } from './route.js'
+import { random, clamp, shore } from './route.js'
 
 const noise = `
 float hash(vec2 p){
@@ -49,7 +49,7 @@ export function atmosphere(scene) {
       if(h>.014){
         vec2 uv=d.xz/(h+.05)*vec2(1.1,2.2)+vec2(1.5+time*.005,0.);
         float n=fbm(uv);
-        float a=smoothstep(.585,.63,n)*smoothstep(.02,.115,h);
+        float a=smoothstep(.51,.72,n)*smoothstep(.02,.115,h);
         vec3 cloud=mix(vec3(1.,.969,.862),vec3(1.,.71,.53),dusk);
         cloud=mix(cloud,cloud*vec3(.86,.9,.97),smoothstep(.654,.76,n));
         col=mix(col,cloud,a*.88);
@@ -93,8 +93,8 @@ export function atmosphere(scene) {
       float a=fbm(p*vec2(.043,.067)+time*.027);
       float waves=noise(p*vec2(.1,1.)+vec2(time*.55,0.));
       float line=noise(p*vec2(.19,1.9)-vec2(time*.31,time*.5));
-      vec3 col=mix(vec3(.018,.466,.641),vec3(.104,.819,.786),clamp(a*1.52+.32-dist/225.,0.,1.));
-      col+=.08*smoothstep(.45,.6,waves)+.18*smoothstep(.7,.8,line);
+      vec3 col=mix(vec3(.018,.466,.641),vec3(.09,.652,.681),clamp(a*1.52+.32-dist/225.,0.,1.));
+      col+=.045*smoothstep(.45,.72,waves)+.087*smoothstep(.72,.88,line);
       float glare=exp(-pow(abs(d.x*sun.z-d.z*sun.x)*5.,1.3));
       col=mix(col,vec3(.985,.941,.73),glare*(.14+.85*smoothstep(.49,.72,waves*.42+line*.58)));
       col=mix(col,vec3(.84,.89,.846),smoothstep(115.,900.,dist));
@@ -183,6 +183,9 @@ export function atmosphere(scene) {
     sky.position.copy(camera.position)
     water.position.set(camera.position.x, 0, camera.position.z)
     mountains.position.set(camera.position.x, 0, camera.position.z)
+    // Turn the sierra away from the open water on either side of the route.
+    mountains.rotation.y = (shore(s,1) - shore(s,-1)) * 1.23
+    mountains.scale.y = .62
     gulls.forEach((bird, i) => {
       const u = t * 0.088 + i * 2.6
       bird.position.set(

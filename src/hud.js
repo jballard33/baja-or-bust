@@ -1,3 +1,5 @@
+import { approach, origin } from './geography.js'
+import { nextStamp, instruction, stamps } from './passport.js'
 import { road, beach, stops, clamp, cos, sin } from './route.js'
 import {jobStatus, rankTitle} from './career.js'
 import { duration, isNight } from './trip.js'
@@ -50,6 +52,14 @@ export function setupHud() {
     </div>
     <button id="map" title="Route map (M)" aria-label="Open route map"><canvas width="432" height="432" id="radar"></canvas><b>M</b></button>
     <button id="dash" title="Trip supplies" aria-label="Trip supplies"><canvas width="480" height="480" id="dial"></canvas></button>
+    <button id="snapshot" hidden>${icon('camera')} Save postcard</button>
+    <button aria-label="Open road passport" id="road-task" hidden><span id="task-mark"></span><span><strong id="task-place"></strong><small id="task-brief"></small></span><b id="task-range"></b></button>
+    <div id="lesson" hidden>
+      <div class="lesson-meta"><span>Quick start &nbsp; 1 / 3</span><button id="skip-guide">Skip tutorial</button></div>
+      <strong>Drive through the gold flags</strong>
+      <p>Hold <b>↑</b> to go &nbsp; · &nbsp; <b>← →</b> steer &nbsp; · &nbsp; <b>↓</b> brakes</p>
+      <i id="lesson-meter"></i>
+    </div>
     <div id="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Drive</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>M</kbd> Map</span></div>
     <div id="outings"><button id="trail">${icon('trail')}4×4 Trail</button><button id="beach">${icon('wave')}Beach day</button><button id="daily">${icon('timer')}Daily run</button></div>
     <button id="journal" title="Trip journal & gear (J)">${icon('book')}<span id="rank"></span></button>
@@ -76,35 +86,22 @@ function minimap(p) {
   c.beginPath()
   c.arc(0, 0, 97, 0, Math.PI * 2)
   c.clip()
-  c.fillStyle = '#258895'
-  c.fillRect(-100, -100, 200, 200)
   const center = road(p.s) + p.x
   const x = (s, k) => (road(s) - center - k) * 0.85
-  for (let i = 0; i < 8; i++) {
-    c.beginPath()
-    for (let dy = 115; dy >= -115; dy -= 3) {
-      const s = p.s - dy * 1.25
-      c.lineTo(x(s, beach(s) * 0.74 + 17 - i * 6.4), dy + 15)
+  c.fillStyle = '#e3bd81'
+  c.fillRect(-100,-100,200,200)
+  for (const side of [-1,1]) {
+    for (const [i,color] of ['#f8da99','#69cbc5','#3cabb0','#228693'].entries()) {
+      c.beginPath()
+      for(let dy=118;dy>=-124;dy-=3) {
+        const s=p.s-dy*1.25
+        c.lineTo(x(s,-side*(beach(s,side)-10+i*7)),dy+15)
+      }
+      c.lineTo(side*146,-110)
+      c.lineTo(side*146,140)
+      c.fillStyle=color
+      c.fill()
     }
-    c.lineTo(145, -100)
-    c.lineTo(145, 150)
-    c.fillStyle = ['#309ba1', '#47b5b2', '#90d6c3', '#fbe2a9', '#edcd96', '#dbb780', '#d9ac79', '#daa670'][
-      i
-    ]
-    c.fill()
-  }
-  for (let i = 0; i < 22; i++) {
-    c.beginPath()
-    for (let j = -125; j < 120; j += 3) {
-      const s = p.s - j * 1.25
-      c.lineTo(
-        x(s, -12 - i * 8) + sin(s / 17 + i * 0.32) * 11 + cos(s / 7 + i * 0.28) * 5 + sin(s * 0.62) * 1.6,
-        j + 15,
-      )
-    }
-    c.strokeStyle = '#98623f75'
-    c.lineWidth = 1.1
-    c.stroke()
   }
   c.lineCap = 'round'
   c.lineJoin = 'round'
@@ -121,6 +118,14 @@ function minimap(p) {
   route('#574138', 10, 110)
   route('#fff2d1', 7, 110)
   route('#f9712c', 4, 0)
+  const next = nextStamp(p)
+  if (next && next.s < p.s+123) {
+    c.save()
+    c.translate(x(next.s,-next.lane),15-(next.s-p.s)*.8)
+    circle(8,'#102b31')
+    circle(5,next.kind==='photo'?'#49f4ca':'#ffbf39')
+    c.restore()
+  }
   for (const stop of stops) {
     if (Math.abs(stop.s - p.s) > 126) continue
     c.save()
@@ -224,11 +229,14 @@ function dial(p) {
   }
 }
 export function hud(p) {
-  el('goal').textContent = p.date ? 'Punta Baja Sprint' : stops[p.stop].name
-  const d = Math.max(0, stops[p.stop].s - p.s)
+  const waypoint = approach.find(a => a.s > p.s) || stops[p.stop]
+  const here = approach.findLast(a => a.s <= p.s)
+  const city = here && p.s < 0 && p.s - here.s < 62
+  el('goal').textContent = p.date ? 'Punta Baja Sprint' : city ? here.name : waypoint.name
+  const d = Math.max(0, waypoint.s - p.s)
   el('distance').textContent = p.date
     ? `${duration(p.elapsed + p.penalty)}  •  ${p.hits}/9 gates`
-    : `${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.ceil(d) + ' m'}  •  ${stops[p.stop].kind}`
+    : city ? `${waypoint.name} · ${Math.ceil(d)} m` : `${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.ceil(d) + ' m'}  •  ${waypoint.kind}`
   el('cargo').hidden=!p.job&&!isNight(p)
   if(p.job)el('cargo').textContent=p.job.cargo+' · '+jobStatus(p)
   else if(isNight(p))el('cargo').textContent='🌙 Night drive · Watch for cattle · '+(p.highBeams!==false?'Lightbar ON (H)':'Low beams (H)')
@@ -238,9 +246,30 @@ export function hud(p) {
   const h = Math.floor(p.clock / 60) % 24
   el('hour').textContent =
     (h % 12 || 12) + ':' + String(Math.floor(p.clock % 60)).padStart(2, '0') + (h >= 12 ? ' PM' : ' AM')
-  el('hints').classList.toggle('gone', p.s > 12)
-  el('outings').hidden=!!p.date||p.s>12
-  el('journal').hidden=!!p.date
+  const learning = !el('lesson').hidden
+  const underway = p.s > (p.routeStart ?? 0) + 12
+  el('hints').classList.toggle('gone',underway || learning)
+  el('outings').hidden=!!p.date || underway || learning
+  if (learning) el('lesson-meter').style.width = 100 * clamp((p.s-origin)/(stamps[0].s-origin)) + '%'
+  const lastStamp = stamps[p.stamps?.at(-1)]
+  el('snapshot').hidden = !(lastStamp?.kind==='photo' && Math.abs(p.s-lastStamp.s) < 11 && Math.abs(p.speed)<1)
+  const task = nextStamp(p)
+  el('road-task').hidden = learning || !underway || !task
+  if (task && !el('road-task').hidden) {
+    const dist = Math.ceil(task.s - p.s)
+    const photo = task.kind==='photo'
+    const missed = p.lastMiss === task.id && dist <= 0
+    const target = photo ? 0 : task.speed / 3.6
+    const braking = (photo || task.kind==='slow') && p.speed > target+1 &&
+      dist >= 0 && dist < (p.speed*p.speed-target*target)/27 + p.speed*.32
+    el('task-mark').textContent = missed ? '↶' : task.lane>0 ? '↗' : '↖'
+    el('task-place').textContent = task.name + '  ·  ' + p.stamps.length + '/' + stamps.length + (p.chain>1 ? '  ×'+Math.min(4,p.chain) : '')
+    el('task-brief').textContent = missed ? 'Reverse to retry' : instruction(task)
+    el('road-task').classList.toggle('braking',braking)
+    el('task-range').textContent = photo && Math.abs(dist)<=9 ? 'STOP' : braking ? '↓ BRAKE' : Math.abs(dist)+' m'
+    el('road-task').classList.toggle('photo-task',photo)
+  }
+  el('journal').hidden=!!p.date || learning
   if(!p.date)el('rank').textContent=rankTitle(p)+' · Lv '+(1+Math.floor(p.career.xp/400))
   minimap(p)
   dial(p)

@@ -388,6 +388,7 @@ export function crawlSession({ renderer, rigId = 'sprinter', gear = [], paintInd
 
     return {
       progress: Math.round((st.s / length) * 100),
+      distance: st.s, gate: st.gate, hits: st.hits,
       gates: `${st.hits}/${gates.length}`,
       gear: st.lowRange ? '4-LO' : '4-HI',
       speed: Math.round(abs(st.speed) * 3.6),

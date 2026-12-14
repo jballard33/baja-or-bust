@@ -1,6 +1,7 @@
 import { stops } from './route.js'
+import { stamps } from './passport.js'
 import { duration } from './trip.js'
-import { realKm } from './baja-map.js'
+import { realKm, approach } from './geography.js'
 import { level, rankTitle } from './career.js'
 export function postcard(canvas, p) {
   const out = document.createElement('canvas')
@@ -29,12 +30,14 @@ export function postcard(canvas, p) {
   c.restore()
   c.fillStyle = '#133139'
   c.font = 'italic 800 68px "Barlow Condensed"'
+  const locationStamp = stamps.find(st => Math.abs(st.s - p.s) <= 11 && p.stamps?.includes(st.id))
+  const region = locationStamp?.name || (p.s < 0 ? approach.findLast(a=>a.s<=p.s)?.name : 'Baja California')
   const title = p.date
     ? 'PUNTA BAJA SPRINT'
     : p.finished
       ? 'CABO SAN LUCAS'
-      : (p.atStop ? stops[p.stop].name : 'PACIFIC COAST').toUpperCase()
-  c.fillText(title, 48, 905)
+      : (p.atStop ? stops[p.stop].name : region).toUpperCase()
+  c.fillText(title, 48, 905, 950)
   c.font = '700 28px Barlow'
   const cowNote = p.cowsDodged ? `   /   ${p.cowsDodged} night cow${p.cowsDodged === 1 ? '' : 's'} dodged` : ''
   c.fillText(
@@ -43,6 +46,7 @@ export function postcard(canvas, p) {
       : `Day ${p.day}   /   ${realKm(p.s)} km Baja   /   ${p.career ? rankTitle(p) : 'Overlander'}${cowNote}`,
     49,
     954,
+    980,
   )
   c.textAlign = 'right'
   c.fillStyle = '#d35024'
@@ -50,11 +54,13 @@ export function postcard(canvas, p) {
   c.fillText(p.date ? duration(p.elapsed + p.penalty) : p.score + ' PTS', 1389, 934)
   const link = document.createElement('a')
   link.href = out.toDataURL('image/png')
-  link.download = 'baja-or-bust-' + (p.date || 'day-' + p.day) + '.png'
+  const slug = locationStamp?.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll(' ', '-')
+  link.download = 'baja-or-bust-' + (p.date || slug || 'day-' + p.day) + '.png'
   link.click()
 }
 export function tripShareText(p) {
-  const place = p.finished ? 'Cabo San Lucas' : stops[p.stop]?.name || 'Mex-1'
+  const place = p.finished ? 'Cabo San Lucas' : p.atStop ? stops[p.stop].name :
+    p.s < 0 ? approach.findLast(a=>a.s<=p.s)?.name : 'En route to ' + stops[p.stop].name
   const rank = p.career ? `${rankTitle(p)} (Lv ${level(p)})` : 'Overlander'
   const km = realKm(p.s)
   const dishes = p.career?.dishes || []
@@ -70,8 +76,11 @@ export function tripShareText(p) {
       `🌙 Mex-1 Night: 🐄 ${p.cowsDodged || 0} dodged` + (p.cowsHit ? `, ${p.cowsHit} bumper hit!` : ' — clean sweep!'),
     )
   }
+  if (p.stamps?.length) parts.push(`📍 ${p.stamps.length} road stamps · Best streak ${p.longestChain}`)
+  if (typeof location !== 'undefined' && isPublic(location)) parts.push(location.origin + location.pathname)
   return parts.join('\n')
 }
+const isPublic = url => /^https?:$/.test(url.protocol) && !['localhost','127.0.0.1','[::1]'].includes(url.hostname)
 export function challengeText(p, best, ghost) {
   const score = p.finished ? Math.round((p.elapsed + p.penalty) * 100) : best
   const url = new URL(location.href)
@@ -86,7 +95,7 @@ export function challengeText(p, best, ghost) {
   return (
     headline +
     ' ' +
-    (!/^https?:$/.test(url.protocol) || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    (!isPublic(url)
       ? 'Paste in Daily run → Enter friend’s challenge: ' + url.search.slice(1)
       : url.href)
   )
