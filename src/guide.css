@@ -162,23 +162,6 @@
     padding: 7px 10px;
   }
 }
-@media (max-width: 620px) {
-  #road-task {
-    top: 126px;
-    bottom: auto;
-    right: auto;
-    left: 50%;
-    width: min(342px, 94vw);
-    transform: translateX(-50%);
-  }
-  #road-task {
-    width: max-content;
-    max-width: 94vw;
-  }
-  #toast {
-    top: 28%;
-  }
-}
 @media (max-height: 525px) and (min-width: 621px) {
   #road-task {
     top: 59px;
@@ -223,13 +206,26 @@
   }
 }
 @media (max-width: 620px) {
-  #lesson {
-    top: 126px;
-    left: 50%;
-    transform: translateX(-50%);
-    right: auto;
-    width: min(342px, 94vw);
+  /* Let the active stamp follow the waypoint, including a night or cargo
+     line. In landscape it follows the tool row on the right instead. */
+  #hud {
+    display: flex;
+    flex-direction: column;
   }
+  .brand {
+    position: static;
+    margin: 14px var(--pad) 0;
+  }
+  #waypoint { max-width: calc(100vw - 170px) }
+  #cargo { font-size: 12px; padding: 4px 7px }
+  #lesson, #road-task {
+    position: static;
+    transform: none;
+    align-self: center;
+    margin-top: 9px;
+    max-width: 94vw;
+  }
+  #lesson { width: min(342px, 94vw) }
   #station {
     display: none;
   }
@@ -268,10 +264,6 @@
   #waypoint {
     margin-top: 20px;
   }
-  #lesson,
-  #road-task {
-    top: 115px;
-  }
   #panel.guided .crawl-gauges {
     top: 100px;
     bottom: auto;
@@ -300,7 +292,63 @@
     font-size: 12px;
   }
   #waypoint {
+    max-width: calc(100vw - 162px);
+    padding-left: 5px;
     padding-right: 6px;
+    gap: 4px;
+  }
+}
+@media (min-width: 480px) and (max-width: 620px) and (max-height: 520px) {
+  .brand { position: absolute; top: 4px; margin: 0 }
+  #waypoint { max-width: 43vw }
+  #hud #cargo { max-width: 43vw; margin-top: 4px; text-wrap: balance }
+  #clock { position: static }
+  .toptools {
+    position: static;
+    align-self: flex-end;
+    margin: var(--pad) var(--pad) 0;
+  }
+  #lesson, #road-task, #outings {
+    position: static;
+    align-self: flex-end;
+    max-width: 46vw;
+    margin: 6px var(--pad) 0 0;
+  }
+  #road-task { gap: 6px; padding: 6px 8px }
+  #task-place { font-size: 16px }
+  #task-brief { font-size: 12px }
+  #task-range { font-size: 17px; padding-left: 6px }
+  #outings { display: grid; grid-template-columns: 1fr 1fr; height: auto }
+  #outings button { font-size: 13px; height: 32px }
+}
+@media (min-width: 480px) and (max-width: 545px) and (max-height: 520px) {
+  .logo { font-size: 21px }
+  #clock { padding: 0 7px; gap: 4px }
+  #day, #clock i { display: none }
+  #waypoint { margin-top: 21px }
+}
+@media (max-width: 430px) and (max-height: 740px) {
+  #journal { width: 44px; height: 40px }
+  #journal svg { width: 20px }
+  #rank { position: absolute; clip-path: inset(50%) }
+}
+@media (max-width: 620px) {
+  #hud:not([hidden]):has(#snapshot[hidden]) ~ #toast {
+    top: auto;
+    bottom: calc(96px + var(--control-inset, 0px));
+    max-width: calc(100vw - 232px);
+    font-size: 13px;
+    padding: 6px;
+    text-wrap: balance;
+  }
+}
+@media (min-width: 480px) and (max-height: 520px) {
+  #hud:not([hidden]):has(#snapshot[hidden]) ~ #toast {
+    top: auto;
+    bottom: calc(14px + var(--control-inset, 0px));
+    max-width: calc(100vw - 300px);
+    font-size: 13px;
+    padding: 6px 10px;
   }
 }
 @media (max-height: 660px) and (min-width: 961px) {

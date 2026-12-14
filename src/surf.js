@@ -114,7 +114,12 @@ export function surfSession({ renderer, cue, done, conditions, rideSeconds }) {
   if (rollingStart) {
     line = 0.82
     standUp()
-    signal('↓ Drop, then ↑ to carve back up', null, 2.2)
+  }
+
+  // The turn signal and scoring must agree, even during recovery and cooldown.
+  function scoringEdge() {
+    const edge = line < bottom ? -1 : line > lip ? 1 : 0
+    return edge !== last && cooldown <= 0 && timer > 0.36 ? edge : 0
   }
 
   const fall = (reason = 'Wipeout!') => {
@@ -191,7 +196,7 @@ export function surfSession({ renderer, cue, done, conditions, rideSeconds }) {
         spin = heightGain = 0
         if (rollingStart) {
           standUp()
-          signal('Back up!  ↓ Drop then ↑ carve', null)
+          signal('↓ Drop · Back on the wave!', null)
         }
       }
     } else if (phase === 'ride') {
@@ -297,9 +302,9 @@ export function surfSession({ renderer, cue, done, conditions, rideSeconds }) {
           dt,
         )
 
-        const edge = line < bottom ? -1 : line > lip ? 1 : 0
+        const edge = scoringEdge()
         best = last > 0 ? Math.min(line, best) : Math.max(line, best)
-        if (edge && edge !== last && direction === -edge && cooldown <= 0 && timer > 0.36) {
+        if (edge && direction === -edge) {
           const depth = edge < 0 ? bottom - best : best - lip
           const snap = rollingStart ? rideTime <= snapUntil : load > 0.38
           snapUntil = 0
@@ -393,6 +398,7 @@ export function surfSession({ renderer, cue, done, conditions, rideSeconds }) {
 
   function status() {
     let hint, action
+    let turn = '', turnProgress = 0, reverse = false
     if (phase === 'wait' || phase === 'paddle') {
       hint =
         phase === 'wait'
@@ -409,7 +415,23 @@ export function surfSession({ renderer, cue, done, conditions, rideSeconds }) {
       hint = show > 0 ? message : rollingStart ? 'Tap ← or → to spin · Hold Grab' :
         'Mid-air! Tap ←/→ to 360 · Hold Space for Grab'
       action = 'Grab'
+    } else if (rollingStart) {
+      // Keep the direction lit through the whole traverse. At the opposite
+      // edge, a live turn takes priority over the previous trick's caption.
+      const edge = scoringEdge()
+      reverse = !!edge
+      turn = (edge || last) > 0 ? 'down' : 'up'
+      turnProgress = clamp((last > 0 ? lip - line : line - bottom) / (lip - bottom))
+      const move = turn === 'up' ? '↑ Climb' : '↓ Drop'
+      action = 'Snap'
+      if (danger > 0.15 && pocket < -0.68) hint = '→ Pump out of the barrel!'
+      else if (reverse) hint = move + (edge > 0 && airReady && speed >= 7.1 ?
+        ' or hold ↑ + Snap for air' : ' now · Tap Snap')
+      else if (show > 0) hint = message
+      else if (tube > 0.52) hint = 'Barrel forming · Hold ← to stall'
+      else hint = move + ' · Hold until the arrow flips'
     } else {
+      turn = line < bottom ? 'up' : line > lip ? 'down' : ''
       action = airReady && line > 0.72 && speed >= 7.1 ? 'Launch Air' : 'Snap'
       if (danger > 0.15) hint = pocket < -0.68 ? '→ Race out of the closeout!' : line > 0.5 ? '↓ Drop back down!' : '↑ Carve back up!'
       else if (show > 0) hint = message
@@ -417,18 +439,16 @@ export function surfSession({ renderer, cue, done, conditions, rideSeconds }) {
       else if (line < bottom) hint = '↑ Bottom turn  ·  → Pump for speed'
       else if (line > lip) {
         hint = '↓ Cutback down the face'
-        if (airReady && speed >= 7.1) hint = rollingStart ? '↓ Cutback or keep climbing and hold Launch Air' :
-          '↑ + Space for Lip Air (←/→ 360!) or ↓ Cutback'
+        if (airReady && speed >= 7.1) hint = '↑ + Space for Lip Air (←/→ 360!) or ↓ Cutback'
       }
-      else hint = rollingStart ? 'Reverse ↑/↓ at the edges · Tap Snap as you turn' :
-        '↑/↓ Carve  ·  ← Stall for barrel  ·  → Pump speed  ·  Space Snap/Air'
+      else hint = '↑/↓ Carve  ·  ← Stall for barrel  ·  → Pump speed  ·  Space Snap/Air'
     }
     const mult = combo > 1 ? ` · ×${(1 + 0.22 * (combo - 1)).toFixed(1)}` : ''
     return {
       score: Math.floor(score),
       remaining,
       airborne: jump > 0,
-      turn: phase !== 'ride' || jump ? '' : line < bottom ? 'up' : line > lip ? 'down' : '',
+      turn, turnProgress, reverse,
       detail: `${Math.ceil(remaining)}s · ${Math.round(speed * 3.6)} km/h${mult}${inBarrel ? ' · SHACKED!' : ''}`,
       chain: trickChain.join(' → '),
       tube: inBarrel ? 1 : tube * 0.45,

@@ -50,18 +50,22 @@ export function lastLightSession({ panel, view, button, cue, clear, read, write,
     const { height, wind, period } = run.course.wave
     show('brief', `<section class="sheet" role="dialog" aria-label="Last Light at Rosarito">${back}
       <div class="tag">${icon('sun')} San Diego to Rosarito</div>
-      <h1>Last Light</h1>
-      <div class="light-weather">Set ${run.seed} &nbsp; / &nbsp; ${height.toFixed(1)} m swell · ${period}s · ${wind} kt</div>
-      ${target ? `<div class="light-rival">${friend ? 'Friend’s score' : 'Your best'} to beat
-        <strong>${total(target)} pts</strong>${lines[target.line].name} · ${roadPoints(target)} road + ${target.surf} surf</div>` : ''}
-      <p>You have <b>60 seconds</b> until sunset. Steer through the first flags to choose your line.</p>
-      <div class="light-fork"><div>↖ Slalom<small>${lines.slalom.gates} gates · ${lines.slalom.value} each<br>Switch every gate</small></div><div>Coast ↗<small>${lines.coast.gates} gates · ${lines.coast.value} each<br>+${lines.coast.extra}s on the wave</small></div></div>
-      <p>Hit the center for <b>+100</b>. Reach the beach fast for more surf time. Drop ↓ and climb ↑ to chain turns.</p>
-      ${button('startlight','Drive to the surf','Enter',true,false,'flag')}
-      ${button('entercode','Enter code','or paste link')}
-      <div id="light-code" hidden><input type="text" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false"
-        aria-label="Challenge code or link" placeholder="Paste code or link">${button('openlight','Open challenge')}</div>
-      <small class="light-note" role="status">Your trip and gear stay saved.</small>
+      <div>
+        <h1>Last Light</h1>
+        <div class="light-weather">Set ${run.seed} &nbsp; / &nbsp; ${height.toFixed(1)} m swell · ${period}s · ${wind} kt</div>
+        ${target ? `<div class="light-rival">${friend ? 'Friend’s score' : 'Your best'} to beat
+          <strong>${total(target)} pts</strong>${lines[target.line].name} · ${roadPoints(target)} road + ${target.surf} surf</div>` : ''}
+        <p>You have <b>60 seconds</b> until sunset. Steer through the first flags to choose your line.</p>
+      </div>
+      <div>
+        <div class="light-fork"><div>↖ Slalom<small>${lines.slalom.gates} gates · ${lines.slalom.value} each<br>Switch every gate</small></div><div>Coast ↗<small>${lines.coast.gates} gates · ${lines.coast.value} each<br>+${lines.coast.extra}s on the wave</small></div></div>
+        <p>Hit the center for <b>+100</b>. Reach the beach fast for more surf time. Drop ↓ and climb ↑ to chain turns.</p>
+        ${button('startlight','Drive to the surf','Enter',true,false,'flag')}
+        ${button('entercode','Enter code','or paste link')}
+        <div id="light-code" hidden><input type="text" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false"
+          aria-label="Challenge code or link" placeholder="Paste code or link">${button('openlight','Open challenge')}</div>
+        <small class="light-note" role="status">Your trip and gear stay saved.</small>
+      </div>
     </section>`)
   }
 
@@ -76,7 +80,8 @@ export function lastLightSession({ panel, view, button, cue, clear, read, write,
       <div id="light-track"><i></i><b></b></div></div>
       <div id="light-call" role="status"></div>
       <div class="field-controls light-pedals">${pad('left','Steer left')}${pad('right','Steer right')}${pad('down','Brake')}${pad('up','Accelerate')}</div>`
-      : `<div class="field-bottom"><div id="light-surf-hint" class="field-hint"></div>${surfControls()}</div>`}`)
+      : `<div id="light-surf-hint" class="field-hint"></div>
+        <div class="field-bottom" data-carve>${surfControls()}</div>`}`)
   }
 
   function start() {
@@ -106,7 +111,7 @@ export function lastLightSession({ panel, view, button, cue, clear, read, write,
     scoreHud(run.seconds)
     const gate = nextFlag(run)
     const aim = el('light-aim')
-    aim.textContent = !run.line ? '↖ Slalom  /  Coast ↗' : !gate ? 'Rosarito · Surf' :
+    aim.textContent = !run.line ? '↖ Slalom  /  Coast ↗' : !gate ? 'Rosarito · ↓ Drop' :
       (gate.lane < 0 ? '↖ Left' : 'Right ↗') + ' · ' + (run.rig.gate + 1) + '/' + lines[run.line].gates
     el('light-range').textContent = Math.ceil((gate?.s ?? beach) - run.rig.s) + ' m'
     const track = el('light-track')
@@ -154,9 +159,12 @@ export function lastLightSession({ panel, view, button, cue, clear, read, write,
     } else if (stage === 'road') {
       flashTime -= dt
       const event = driveRun(run, input, dt, gateFeedback)
+      if (event === 'wave') {
+        catchWave()
+        return surfStep(0, input)
+      }
       view.render(run.rig, dt, 'drive', input)
       if (!roadShot && run.rig.s >= -1090) roadShot = snapshot(canvas, 0.58)
-      if (event === 'wave') return catchWave()
       if (event === 'dark') {
         show('dark', `<section class="sheet">${back}<div class="tag">Last Light</div><h1>Sunset on the road</h1>
           <p>${Math.ceil(beach - run.rig.s)} m short. Stay on asphalt and hold ↑ to reach the wave.</p>
@@ -164,22 +172,28 @@ export function lastLightSession({ panel, view, button, cue, clear, read, write,
         return
       }
       roadHud()
-    } else if (stage === 'wave') {
-      const status = wave.step(dt, input)
-      if (stage !== 'wave') return
-      run.surf = status.score
-      tube = status.tube
-      scoreHud(status.remaining)
-      el('ride-action').textContent = status.action
-      el('ride-action').closest('.field-controls').dataset.turn = status.turn
-      el('light-surf-hint').textContent = status.hint
-      const ridden = run.ride / 10 - status.remaining
-      if (!waveShot && ridden >= 0.65) waveShot = snapshot(canvas, 0.5)
-      if (status.airborne && !airShot) airShot = ridden
-      if (status.airborne && ridden - airShot >= 0.45) {
-        waveShot = snapshot(canvas, 0.44, waveShot)
-        airShot = Infinity
-      }
+    } else if (stage === 'wave') surfStep(dt, input)
+  }
+
+  function surfStep(dt, input) {
+    const status = wave.step(dt, input)
+    if (stage !== 'wave') return
+    run.surf = status.score
+    tube = status.tube
+    scoreHud(status.remaining)
+    const action = el('ride-action')
+    action.textContent = status.action
+    action.closest('.field-controls').dataset.turn = status.turn
+    const hint = el('light-surf-hint')
+    hint.textContent = status.hint
+    hint.classList.toggle('reverse', status.reverse)
+    hint.style.setProperty('--travel', status.turnProgress)
+    const ridden = run.ride / 10 - status.remaining
+    if (!waveShot && ridden >= 0.65) waveShot = snapshot(canvas, 0.5)
+    if (status.airborne && !airShot) airShot = ridden
+    if (status.airborne && ridden - airShot >= 0.45) {
+      waveShot = snapshot(canvas, 0.44, waveShot)
+      airShot = Infinity
     }
   }
 

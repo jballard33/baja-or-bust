@@ -180,17 +180,87 @@
   .light-score b, .light-time b { font-size: 25px }
   .light-guide { top: 10px; width: min(280px, 43vw); font-size: 17px; padding: 8px }
   .light-pedals button { height: 48px; width: 56px }
-  #light-call { bottom: 20px; max-width: 40vw; font-size: 16px }
+  #light-call {
+    bottom: calc(22px + var(--control-inset, 0px));
+    max-width: min(40vw, 100vw - 286px);
+    padding: 6px 8px;
+    font-size: 16px;
+  }
 }
-@media (max-width: 600px) and (max-height: 520px) {
+/* Keep the fork on the skyline clear between the header and the pedals. */
+@media (min-width: 480px) and (max-height: 520px) {
+  .light-score { max-width: calc(28vw - 16px) }
+}
+@media (max-width: 479px) and (max-height: 520px) {
   .light-guide { top: 73px; width: 245px }
   #light-call { bottom: 73px; max-width: 90vw }
 }
+@media (max-width: 375px) and (max-height: 670px) {
+  #panel[data-stage=brief] .sheet h1 { font-size: 36px; margin: 5px 0 }
+  #panel[data-stage=brief] .sheet p { font-size: 14px; margin: 8px 0 }
+  .light-fork div { padding: 7px; font-size: 22px }
+  .light-fork small { font-size: 13px }
+  .light-weather, .light-rival { margin-top: 7px }
+  .light-rival strong { font-size: 29px }
+}
+#light-surf-hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--pad) + 70px + var(--control-inset, 0px));
+  width: min(410px, 92vw);
+  padding: 9px 10px 12px;
+  font: 800 italic 21px/1.1 'Barlow Condensed';
+  text-align: center;
+  overflow: hidden;
+}
+#light-surf-hint::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: var(--foam);
+  transform-origin: left;
+  transform: scaleX(var(--travel, 0));
+}
+#light-surf-hint.reverse {
+  background: var(--foam);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+[data-carve] [data-drive=brake] { width: 160px }
+@media (max-width: 760px), (any-pointer: coarse) {
+  .field-bottom[data-carve] {
+    left: max(var(--pad), env(safe-area-inset-left));
+    right: max(var(--pad), env(safe-area-inset-right));
+    transform: none;
+    width: auto;
+    max-width: none;
+    bottom: 16px;
+  }
+  [data-carve] .field-controls { gap: 6px }
+  [data-carve] .field-controls button {
+    flex: 1;
+    max-width: 84px;
+    padding: 4px;
+  }
+  /* Snap under the left thumb, Drop and Climb on the pedal side. */
+  [data-carve] [data-drive=brake] { order: -1 }
+  [data-carve] [data-drive=down] { margin-left: auto }
+  #light-surf-hint { font-size: 18px }
+}
 @media (max-width: 450px) {
-  #panel[data-mode=light] .field-bottom { width: calc(100vw - 20px) }
-  #panel[data-mode=light] .field-controls:not(.light-pedals) { gap: 5px }
-  #panel[data-mode=light] .field-controls:not(.light-pedals) button {
-    padding: 4px; flex: 1; flex-direction: column; gap: 1px; font-size: 13px; line-height: 1;
+  [data-carve] .field-controls button {
+    flex-direction: column; gap: 1px; font-size: 13px; line-height: 1;
+  }
+}
+@media (min-width: 480px) and (max-height: 520px) {
+  #light-surf-hint {
+    top: var(--pad);
+    bottom: auto;
+    width: min(390px, 43vw);
+    font-size: 16px;
+    padding: 7px 6px 10px;
   }
 }
 #panel[data-stage=score] {
@@ -243,4 +313,28 @@
   background: var(--foam);
   color: var(--ink);
   box-shadow: 0 0 0 2px var(--ink), 0 0 18px #84f0d377;
+}
+
+/* Put the choices beside the briefing and the retry beside the postcard
+   so a short screen can start either attempt without first scrolling. */
+@media (min-width: 480px) and (max-height: 520px) {
+  #panel[data-stage=brief] .sheet,
+  #panel[data-stage=score] .sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 1.4fr);
+    align-items: start;
+    gap: 8px 16px;
+    width: min(760px, 100%);
+    padding: 14px 16px;
+  }
+  #panel[data-stage=brief] .tag { grid-column: 1 / -1 }
+  #panel[data-mode=light] .sheet .close { top: 6px; right: 9px }
+  #panel[data-mode=light] .sheet p { font-size: 14px; margin: 7px 0 }
+  #panel[data-mode=light] .sheet h1 { font-size: 32px; margin: 4px 0 }
+  .light-rival { font-size: 14px; padding: 6px 9px; margin-top: 9px }
+  .light-rival strong, .light-final { font-size: 28px }
+  .light-fork div { padding: 6px; font-size: 21px }
+  .light-fork small { font-size: 13px }
+  .light-print { width: 100%; margin: 12px 0 0 }
+  .light-splits div { padding: 5px 0 }
 }

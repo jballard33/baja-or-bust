@@ -51,3 +51,32 @@ test('a quick tap survives one frame, a cancellation or interruption clears it',
   c.endFrame()
   assert.ok(c.input.forward)
 })
+
+test('a surf slide replaces one thumb even between frames, preserving Snap and key holds', () => {
+  const c = createControls()
+  const button = () => ({
+    classList: {
+      add() { this.held = true },
+      remove() { this.held = false },
+    },
+  })
+  const drop = button(), climb = button(), snap = button()
+  c.press(1, 'back', drop)
+  c.press(2, 'brake', snap)
+  c.slide(1, 'forward', climb)
+  c.slide(2, 'back', drop)
+  assert.ok(c.input.forward && c.input.brake && !c.input.back)
+  assert.ok(climb.classList.held && snap.classList.held && !drop.classList.held)
+  c.endFrame()
+  c.press('ArrowUp', 'forward')
+  c.slide(1, 'back', drop)
+  assert.ok(c.input.back && c.input.forward && c.input.brake)
+  c.release('ArrowUp')
+  c.release(1, true)
+  c.slide(1, 'forward', climb)
+  c.endFrame()
+  assert.ok(c.input.brake && !c.input.forward && !c.input.back)
+  c.clear()
+  c.slide(1, 'back', drop)
+  assert.ok(!Object.values(c.input).some(Boolean))
+})

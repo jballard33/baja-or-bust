@@ -124,6 +124,57 @@ test('Last Light auto drop-in has no idle bonuses, rewards timed snaps and ends 
   assert.ok(snap.score > carve.score)
 })
 
+test('surf cues anticipate the edge, then call the scoring direction over the previous caption', () => {
+  const wave = surfSession({
+    renderer: { domElement: { width: 320, height: 568 }, render() {} },
+    cue() {}, done() {}, conditions: course(342).wave, rideSeconds: 12,
+  })
+  let state = wave.step(0, {})
+  assert.equal(state.turn, 'down')
+  assert.match(state.hint, /^↓ Drop/)
+  assert.equal(state.reverse, false)
+  for (let i = 0; i < 8; i++) {
+    const goingUp = i % 2 === 1
+    const held = { forward: goingUp, back: !goingUp }
+    let approaching = false
+    for (let tick = 0; tick < 30 && !state.reverse; tick++) {
+      state = wave.step(tick % 4 === 3 ? 0.12 : 0.05, held)
+      if (state.turnProgress > 0 && state.turnProgress < 1) approaching = true
+    }
+    assert.ok(approaching && state.reverse)
+    assert.equal(state.turnProgress, 1)
+    assert.equal(state.turn, goingUp ? 'down' : 'up')
+    assert.match(state.hint, goingUp ? /^↓ Drop/ : /^↑ Climb/)
+    const points = state.score
+    state = wave.step(0.05, { forward: !goingUp, back: goingUp, brake: true })
+    assert.ok(state.score > points + 100)
+    assert.match(state.hint, /Snap\s+\+/)
+    assert.equal(state.reverse, false)
+    assert.equal(state.turnProgress, 0)
+  }
+  wave.dispose()
+})
+
+test('an air and a wipeout clear the turn prompt until the rider is back on the wave', () => {
+  const wave = surfSession({
+    renderer: { domElement: { width: 568, height: 320 }, render() {} },
+    cue() {}, done() {}, conditions: course(342).wave, rideSeconds: 16,
+  })
+  let state = wave.step(0, {})
+  for (let i = 0; i < 15 && !state.reverse; i++) state = wave.step(0.1, { back: true })
+  for (let i = 0; i < 20 && !state.airborne; i++) state = wave.step(0.1, { forward: true, brake: true })
+  assert.equal(state.action, 'Grab')
+  assert.equal(state.turn, '')
+  for (let i = 0; i < 40 && state.action !== 'Recover'; i++) state = wave.step(0.1, { back: true })
+  assert.equal(state.action, 'Recover')
+  assert.equal(state.turn, '')
+  assert.equal(state.reverse, false)
+  for (let i = 0; i < 15 && !state.turn; i++) state = wave.step(0.1, {})
+  assert.equal(state.turn, 'down')
+  assert.match(state.hint, /^↓ Drop/)
+  wave.dispose()
+})
+
 test('v1 code fixes the target splits and derives a signed comparison, including a tie', () => {
   assert.equal(lightCode(example), '19ic31ag0186bl')
   assert.deepEqual(readLightInvite('19IC-31AG-0186-BL'), example)

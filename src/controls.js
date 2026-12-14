@@ -27,6 +27,16 @@ export function createControls() {
     else input[key] = false
   }
 
+  // A slide replaces this finger's direction immediately, even if it started
+  // between frames. Never revive a cleared contact or move a second finger.
+  function slide(id, key, button) {
+    const source = held.get(id)
+    if (!source?.button || source.button === button) return
+    if (source.key !== 'back' && source.key !== 'forward') return
+    release(id, true)
+    press(id, key, button)
+  }
+
   function endFrame() {
     for (const key of pending) input[key] = false
     pending.clear()
@@ -40,11 +50,12 @@ export function createControls() {
     for (const key in input) input[key] = false
   }
 
-  return { input, press, release, clear, endFrame }
+  return { input, press, release, slide, clear, endFrame }
 }
 
 export function bindTouchControls(controls) {
   const drive = (event) => event.target.closest?.('[data-drive]')
+  const keyFor = ({ dataset: { drive } }) => drive === 'up' ? 'forward' : drive === 'down' ? 'back' : drive
   const prevent = (event) => {
     if (event.cancelable) event.preventDefault()
   }
@@ -71,8 +82,6 @@ export function bindTouchControls(controls) {
     const button = drive(event)
     if (!button || button.disabled || event.button !== 0) return
     prevent(event)
-    const action = button.dataset.drive
-    const key = action === 'up' ? 'forward' : action === 'down' ? 'back' : action
     // Continue to listen on document if a browser drops capture mid-gesture.
     if (button.hasPointerCapture?.(event.pointerId) === false) {
       try {
@@ -81,7 +90,15 @@ export function bindTouchControls(controls) {
         /* contact already ended */
       }
     }
-    controls.press(event.pointerId, key, button)
+    controls.press(event.pointerId, keyFor(button), button)
+  })
+  // Pointer capture stays with the starting button. Only the surf pair
+  // opts into sliding, so a drifting gas or Snap thumb keeps its action.
+  const carve = '[data-carve] :is([data-drive=down], [data-drive=up])'
+  document.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'touch' || !event.target.closest?.(carve)) return
+    const over = document.elementFromPoint(event.clientX, event.clientY)?.closest(carve)
+    if (over && !over.disabled) controls.slide(event.pointerId, keyFor(over), over)
   })
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     document.addEventListener(
