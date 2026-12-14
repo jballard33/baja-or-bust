@@ -130,8 +130,13 @@ test('unlockable rigs, daily leaderboards, radio stations, and surf judge scores
   // Radio stations cycle cleanly without requiring an AudioContext in Node.
   const radio = new RoadAudio()
   assert.equal(radio.currentStation().id, 'surf')
+  assert.equal(radio.currentStation().label, 'FM 91.5 · Baja Sun')
   const next = radio.cycleStation()
   assert.equal(next.id, 'sunset')
+  assert.equal(next.label, 'FM 98.3 · Con Todo Baja')
+  assert.equal(radio.cycleStation().id, 'cumbia')
+  assert.equal(radio.cycleStation().id, 'off')
+  assert.equal(radio.cycleStation().id, 'surf')
   assert.equal(STATIONS.length, 4)
 
   // Surf 10.0 judge scorecard rewards barrels, airs, and clean heats.
