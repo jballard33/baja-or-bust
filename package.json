@@ -1,0 +1,22 @@
+{
+  "name": "baja-bound",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "@fontsource/barlow-condensed": "^5.2.5",
+    "@fontsource/barlow": "^5.2.5",
+    "@fontsource/permanent-marker": "^5.2.5"
+  },
+  "devDependencies": {
+    "vite": "^7.3.0",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}
