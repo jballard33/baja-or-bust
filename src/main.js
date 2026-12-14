@@ -15,7 +15,7 @@ import { newTrip, drive, dailyGates, dayCode, duration, advance, surface, park, 
 import { stops, clamp, coast } from './route.js'
 import { RoadAudio } from './audio.js'
 import { surfSession } from './surf.js'
-import { record, encode, decode, ghostAt } from './ghost.js'
+import { record, encode, decode, ghostAt, proGhost } from './ghost.js'
 import { postcard, challengeText, tripShareText } from './share.js'
 import {
   buildSprintBoard,
@@ -93,6 +93,9 @@ const panel = el('panel')
 let samples = [],
   opponent = [],
   friendReplay = '',
+  friendName = '',
+  ghostLabel = 'Baja Pro',
+  ghostPos = null,
   sprintOrigin = null
 const params = new URLSearchParams(location.search)
 const store = { read, write }
@@ -101,12 +104,14 @@ let crawlChallenge = null, lastCrawlResult = null, activeCompeteTab = 'sprint'
 if (/^\d{4}-\d\d-\d\d$/.test(params.get('sprint'))) {
   challenge = params.get('sprint')
   friendReplay = params.get('ghost') || ''
+  friendName = params.get('name') ? sanitizeName(params.get('name')) : ''
   target = clamp(Math.floor(Number(params.get('beat')) || 0), 0, 999999)
   if (target > 0) {
     recordFriend(store, 'sprint', challenge, {
-      name: sanitizeName(params.get('name') || 'Friend'),
-      rig: 'Ghost',
+      name: friendName || 'Friend',
+      rig: friendReplay ? 'Ghost Ride' : 'Ghost',
       ticks: target,
+      ...(friendReplay ? { ghost: friendReplay } : {}),
     })
   }
 }
@@ -699,16 +704,17 @@ function compete(tab = activeCompeteTab, globalExtra = {}) {
 }
 function daily() {
   const date = challenge || dayCode()
+  const rival = friendReplay ? friendName || 'Friend' : read('baja.ghost.' + date, '') ? 'Your Best' : 'Baja Pro'
   sheet(
     'daily',
-    'Punta Baja Sprint',
-    icon('timer') + 'Daily run · ' + date,
-    `<p>Race 650 m through nine gates. Everyone gets the same course for this date. Misses add 2 seconds each. Clip a shoulder and add 1 second.</p>
-    ${target ? '<p class="note">Friend’s time to beat</p><div class="result">' + duration(target / 100) + '</div>' : ''}
+    friendReplay ? `Ghost Ride vs. ${friendName || 'Friend'}` : 'Punta Baja Sprint',
+    icon('timer') + 'Daily Ghost Ride · ' + date,
+    `<p>Race 650 m through nine gold gates alongside a live holographic <b>Ghost Ride</b> (${rival}) showing their exact line. Misses add 2s; shoulder hits add 1s.</p>
+    ${target ? `<p class="note">${friendName || 'Friend'}’s time to beat</p><div class="result">${duration(target / 100)}</div>` : ''}
     ${sprintBoardHtml(date, best())}
-    <p>${best() ? 'Your best is ' + duration(best() / 100) + '. ' : ''}The clock starts when you accelerate. Your road trip stays saved.</p>` +
-      button('race', 'Start sprint', '', true, false, 'flag') +
-      button('share', 'Copy challenge') +
+    <p>${best() ? 'Your best is ' + duration(best() / 100) + '. ' : ''}Share your link after finishing so friends can race your actual ghost drive.</p>` +
+      button('race', friendReplay ? `Race ${friendName || 'Friend'}’s ghost` : 'Start Ghost Ride', rival, true, false, 'flag') +
+      button('share', 'Copy ghost challenge') +
       button('invite', 'Enter friend’s challenge') +
       button('close', 'Back to the trip'),
   )
@@ -720,16 +726,30 @@ function race() {
   view.markGates(gates)
   view.reset(p)
   samples = []
-  opponent = decode(friendReplay || read('baja.ghost.' + p.date, ''))
+  const friendPts = decode(friendReplay)
+  const ownPts = decode(read('baja.ghost.' + p.date, ''))
+  if (friendPts.length) {
+    opponent = friendPts
+    ghostLabel = friendName || 'Friend'
+  } else if (ownPts.length) {
+    opponent = ownPts
+    ghostLabel = 'Your Best'
+  } else {
+    opponent = proGhost(gates, 24.8)
+    ghostLabel = 'Baja Pro'
+  }
+  ghostPos = ghostAt(opponent, 0)
+  view.setGhostLabel(ghostLabel)
+  view.setGhostPath(opponent)
+  view.positionGhost(ghostPos, p)
   started = false
   resume()
-  toast(
-    opponent.length
-      ? 'Race the ghost · Accelerate to start'
-      : 'Accelerate to start · Aim for the gold gates',
-  )
+  toast(`Ghost Ride vs. ${ghostLabel} · Accelerate to launch`)
 }
 function tour(reset = false) {
+  ghostPos = null
+  opponent = []
+  view.setGhostPath([])
   view.positionGhost(null, p)
   p = reset ? expedition(p) : sprintOrigin || load()
   view.markGates(stamps)
@@ -910,11 +930,13 @@ const actions = {
     challenge = match[1]
     target = Number(match[2]) || 0
     friendReplay = match[3] || ''
+    friendName = match[4] ? sanitizeName(decodeURIComponent(match[4])) : 'Friend'
     if (target > 0) {
       recordFriend(store, 'sprint', challenge, {
-        name: sanitizeName(match[4] ? decodeURIComponent(match[4]) : 'Friend'),
-        rig: 'Ghost',
+        name: friendName,
+        rig: friendReplay ? 'Ghost Ride' : 'Ghost',
         ticks: target,
+        ...(friendReplay ? { ghost: friendReplay } : {}),
       })
     }
     daily()
@@ -922,10 +944,10 @@ const actions = {
   async share() {
     const date = p.date || challenge || dayCode()
     const ghost = p.date && p.finished ? encode(samples) : read('baja.ghost.' + date, '')
-    const text = challengeText(p.date ? p : { date }, best(), ghost)
+    const text = challengeText(p.date ? p : { date }, best(), ghost, driverName())
     try {
       await navigator.clipboard.writeText(text)
-      toast('Challenge copied · Paste it in a message')
+      toast('Ghost challenge copied · Send to a friend')
       const label = panel.querySelector('[data-action="share"] span')
       if (label) label.textContent = 'Copied! Send to a friend'
     } catch {
@@ -1017,6 +1039,16 @@ panel.addEventListener('click', (e) => {
   if(swatch&&choosePaint(p,Number(swatch.dataset.paint))){save();cue('pickup');journal('paint');return}
   const compTab=e.target.closest('[data-compete]')
   if(compTab){cue('click');compete(compTab.dataset.compete);return}
+  const ghostBtn=e.target.closest('[data-action="raceghost"]')
+  if(ghostBtn){
+    cue('click')
+    challenge = challenge || dayCode()
+    friendReplay = ghostBtn.dataset.ghost || ''
+    friendName = sanitizeName(ghostBtn.dataset.name || 'Friend')
+    target = Number(ghostBtn.dataset.ticks) || 0
+    race()
+    return
+  }
   const action = e.target.closest('[data-action]')
   if (action) act(action.dataset.action)
 })
@@ -1150,7 +1182,8 @@ function loop(now) {
       started = true
       p.elapsed += elapsed
       record(samples, p)
-      view.positionGhost(ghostAt(opponent, p.elapsed), p)
+      ghostPos = ghostAt(opponent, p.elapsed)
+      view.positionGhost(ghostPos, p)
     }
     for (let remaining = dt; remaining > 0 && state === 'drive'; remaining -= 1 / 100) {
       const before = p.s
@@ -1177,7 +1210,7 @@ function loop(now) {
       lastSave = now
     }
     if (now - hudTime > 40) {
-      hud(p)
+      hud(p, p.date ? { active: opponent.length > 0, label: ghostLabel, pos: ghostPos, started, finished: started && !ghostPos } : null)
       hudTime = now
     }
   } else if(mini&&!document.hidden){

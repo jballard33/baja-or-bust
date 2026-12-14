@@ -88,27 +88,174 @@ export function createView(canvas, onTap) {
   beamGroup.add(leftBeam, leftBeam.target, rightBeam, rightBeam.target, roofBar, roofBar.target, leftCone, rightCone)
   van.group.add(beamGroup)
   const ghost = van.group.clone()
-  const phantom = new T.MeshBasicMaterial({
-    color: 0x79fcff,
+  const phantom = new T.MeshStandardMaterial({
+    color: 0x48f6ff,
+    emissive: 0x10b8d4,
+    emissiveIntensity: 0.78,
+    roughness: 0.25,
+    metalness: 0.1,
     transparent: true,
-    opacity: 0.3,
+    opacity: 0.48,
     depthWrite: false,
   })
   ghost.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = false
+      o.receiveShadow = false
       o.material = phantom
     }
   })
+  // Luminous cyan ground halo under the ghost rig so its exact lane position pops on sunlit asphalt!
+  const ghostHaloMat = new T.MeshBasicMaterial({
+    color: 0x62fcff,
+    transparent: true,
+    opacity: 0.45,
+    side: T.DoubleSide,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+  })
+  const ghostHalo = new T.Mesh(new T.RingGeometry(1.45, 2.05, 28).rotateX(-Math.PI / 2), ghostHaloMat)
+  ghostHalo.position.set(0, 0.12, 0)
+  ghostHalo.scale.set(0.85, 1, 1.55)
+  ghost.add(ghostHalo)
+
+  // Floating 3D callsign badge above the ghost van (e.g. "GHOST · ALEX")
+  const tagCanvas = document.createElement('canvas')
+  tagCanvas.width = 512
+  tagCanvas.height = 112
+  const tagTex = new T.CanvasTexture(tagCanvas)
+  const tagMat = new T.SpriteMaterial({ map: tagTex, transparent: true, opacity: 0.96, depthWrite: false })
+  const ghostTag = new T.Sprite(tagMat)
+  ghostTag.position.set(0, 3.65, 0)
+  ghostTag.scale.set(4.1, 0.9, 1)
+  ghost.add(ghostTag)
+
+  function setGhostLabel(name = 'GHOST') {
+    const label = String(name || 'GHOST').toUpperCase().slice(0, 16)
+    const c = tagCanvas.getContext('2d')
+    c.clearRect(0, 0, 512, 112)
+    c.fillStyle = 'rgba(7, 24, 34, 0.86)'
+    c.strokeStyle = '#62fcff'
+    c.lineWidth = 5
+    c.beginPath()
+    c.roundRect(14, 14, 484, 84, 42)
+    c.fill()
+    c.stroke()
+    // Glowing cyan dot badge
+    c.fillStyle = '#5efcff'
+    c.beginPath()
+    c.arc(62, 56, 13, 0, Math.PI * 2)
+    c.fill()
+    c.fillStyle = '#e8ffff'
+    c.font = '800 36px system-ui, -apple-system, sans-serif'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText('GHOST · ' + label, 276, 58)
+    tagTex.needsUpdate = true
+  }
+  setGhostLabel('BAJA PRO')
+
+  // Glowing holographic racing-line ribbon showing your friend's exact line through every gate!
+  const trailMat = new T.MeshBasicMaterial({
+    color: 0x4ef6ff,
+    transparent: true,
+    opacity: 0.34,
+    side: T.DoubleSide,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  })
+  const trailEdgeMat = new T.LineBasicMaterial({
+    color: 0xa6ffff,
+    transparent: true,
+    opacity: 0.68,
+    depthWrite: false,
+  })
+  const ghostTrailGroup = new T.Group()
+  ghostTrailGroup.visible = false
+  scene.add(ghostTrailGroup)
+  let ghostTrailMesh = null
+  let ghostTrailLine = null
+
+  function setGhostPath(points = []) {
+    if (ghostTrailMesh) {
+      ghostTrailGroup.remove(ghostTrailMesh)
+      ghostTrailMesh.geometry.dispose()
+      ghostTrailMesh = null
+    }
+    if (ghostTrailLine) {
+      ghostTrailGroup.remove(ghostTrailLine)
+      ghostTrailLine.geometry.dispose()
+      ghostTrailLine = null
+    }
+    if (!points || points.length < 2) {
+      ghostTrailGroup.visible = false
+      return
+    }
+    // Densify path smoothly along road height so the ribbon hugs every crest and dip.
+    const pos = []
+    const linePts = []
+    const halfW = 0.42
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i],
+        b = points[i + 1]
+      const segs = Math.max(1, Math.ceil(Math.abs(b.s - a.s) / 3))
+      for (let j = 0; j < segs; j++) {
+        const k = j / segs
+        const s = a.s + (b.s - a.s) * k
+        const x = a.x + (b.x - a.x) * k
+        const wx = road(s) + x
+        const wy = ground(s, x) + 0.16
+        const wz = -s
+        linePts.push(new T.Vector3(wx, wy + 0.03, wz))
+        pos.push(wx - halfW, wy, wz, wx + halfW, wy, wz)
+      }
+    }
+    const lastPt = points.at(-1)
+    const lx = road(lastPt.s) + lastPt.x
+    const ly = ground(lastPt.s, lastPt.x) + 0.16
+    linePts.push(new T.Vector3(lx, ly + 0.03, -lastPt.s))
+    pos.push(lx - halfW, ly, -lastPt.s, lx + halfW, ly, -lastPt.s)
+
+    const idx = []
+    const verts = pos.length / 6
+    for (let i = 0; i < verts - 1; i++) {
+      const a = i * 2,
+        b = a + 1,
+        c = a + 2,
+        d = a + 3
+      idx.push(a, c, b, b, c, d)
+    }
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    geo.setIndex(idx)
+    ghostTrailMesh = new T.Mesh(geo, trailMat)
+    ghostTrailGroup.add(ghostTrailMesh)
+    ghostTrailLine = new T.Line(new T.BufferGeometry().setFromPoints(linePts), trailEdgeMat)
+    ghostTrailGroup.add(ghostTrailLine)
+    ghostTrailGroup.visible = true
+  }
+
   ghost.visible = false
   scene.add(ghost)
   function positionGhost(q, p) {
-    ghost.visible = !!q && q.s >= p.s - 1.5 && q.s < p.s + 110 && !p.finished
+    if (!q || p.finished) {
+      ghost.visible = false
+      if (!p.date || p.finished) ghostTrailGroup.visible = false
+      return
+    }
+    ghostTrailGroup.visible = !!ghostTrailMesh
+    ghost.visible = q.s >= p.s - 20 && q.s < p.s + 135
     if (!ghost.visible) return
     const separation = Math.hypot(p.x - q.x, p.s - q.s)
-    phantom.opacity = clamp((separation - 1.6) / 6) * 0.23
-    ghost.visible = phantom.opacity > 0.02
-    ghost.position.set(road(q.s) + q.x, ground(q.s, q.x) + 0.05, -q.s)
+    const fade = clamp((separation - 1.1) / 3.8)
+    phantom.opacity = 0.16 + fade * 0.36
+    ghostHaloMat.opacity = 0.22 + fade * 0.35
+    tagMat.opacity = 0.35 + fade * 0.62
+    ghost.position.set(road(q.s) + q.x, ground(q.s, q.x) + 0.06, -q.s)
     ghost.rotation.set(
       Math.atan((elevation(q.s + 1) - elevation(q.s - 1)) / 2),
       -angle(q.s) - q.yaw,
@@ -375,6 +522,8 @@ export function createView(canvas, onTap) {
   return {
     renderer,render,
     positionGhost,
+    setGhostLabel,
+    setGhostPath,
     markGates,
     greet: traffic.greet,
     cycle() {

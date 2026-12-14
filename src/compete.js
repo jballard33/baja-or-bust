@@ -83,7 +83,11 @@ export function renderBoardRows(mode, rows = [], durationFn = defaultDuration, m
       const kind = ['you', 'friend', 'global', 'local'].includes(row.kind) ? row.kind : 'local'
       const sub = rowSubtitle(row)
       const metric = formatMetric(mode, row, durationFn)
-      return `<div class="board-row ${kind}"><b>#${row.rank}</b><span>${escapeHtml(row.name)}${sub ? ` <small>${escapeHtml(sub)}</small>` : ''}</span><strong>${escapeHtml(metric)}</strong></div>`
+      const ghostBtn =
+        mode === 'sprint' && row.kind === 'friend' && row.ghost
+          ? `<button type="button" class="ghost-race-btn" data-action="raceghost" data-ghost="${escapeHtml(row.ghost)}" data-name="${escapeHtml(row.name)}" data-ticks="${Math.round(row.ticks || 0)}">Race ghost</button>`
+          : ''
+      return `<div class="board-row ${kind}"><b>#${row.rank}</b><span>${escapeHtml(row.name)}${sub ? ` <small>${escapeHtml(sub)}</small>` : ''}</span>${ghostBtn}<strong>${escapeHtml(metric)}</strong></div>`
     })
     .join('')
 }

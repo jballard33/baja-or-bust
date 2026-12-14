@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { newTrip, drive, dailyGates, advance, duration, park, surface } from '../src/trip.js'
 import { angle, stops, ground } from '../src/route.js'
-import { encode, decode, ghostAt, record } from '../src/ghost.js'
+import { encode, decode, ghostAt, record, proGhost, ghostDelta } from '../src/ghost.js'
 
 test('the trip reaches every stop and resolves road hazards without losing distance', () => {
   const p = newTrip()
@@ -88,4 +88,10 @@ test('the shared ghost follows the original run within the encoding tolerance', 
   assert.ok(Math.abs(ghostAt(points, 0.125).s - 3.26) < 0.11)
   assert.equal(ghostAt(points, 30), null)
   for (const malformed of ['!', '#bad', 'a'.repeat(4000), '____']) assert.deepEqual(decode(malformed), [])
+  const pro = proGhost(dailyGates('2026-12-14'), 24.5)
+  assert.ok(pro.length > 90 && pro.at(-1).s === 650)
+  assert.equal(decode(encode(pro)).length, pro.length)
+  assert.equal(ghostDelta({ s: 120 }, { s: 105 }).state, 'ahead')
+  assert.equal(ghostDelta({ s: 90 }, { s: 112 }).state, 'behind')
+  assert.equal(ghostDelta({ s: 100 }, { s: 101 }).state, 'even')
 })

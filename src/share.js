@@ -114,7 +114,7 @@ export async function sendLight(invite, share, device = navigator) {
   }
 }
 
-export function challengeText(p, best, ghost) {
+export function challengeText(p, best, ghost, name = '') {
   const score = p.finished ? Math.round((p.elapsed + p.penalty) * 100) : best
   const url = new URL(location.href)
   url.search = ''
@@ -122,8 +122,9 @@ export function challengeText(p, best, ghost) {
   url.searchParams.set('sprint', p.date)
   if (score) url.searchParams.set('beat', score)
   if (score && ghost) url.searchParams.set('ghost', ghost)
+  if (name && name !== 'You') url.searchParams.set('name', name)
   const headline = score
-    ? 'Can you beat my ' + duration(score / 100) + ' in Baja or Bust?'
+    ? 'Race my ghost (' + duration(score / 100) + ') to Punta Baja in Baja or Bust!'
     : 'Race me to Punta Baja in Baja or Bust!'
   return (
     headline +

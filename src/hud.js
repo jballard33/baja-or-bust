@@ -68,6 +68,10 @@ export function setupHud() {
       <i id="lesson-meter"></i>
     </div>
     <div id="greeting" role="status" hidden></div>
+    <div id="ghost-hud" hidden>
+      <div class="ghost-head"><span class="ghost-dot"></span><strong id="ghost-vs">GHOST RIDE</strong><b id="ghost-gap">READY</b></div>
+      <div class="ghost-track"><i id="ghost-bar-ghost"></i><b id="ghost-bar-you"></b></div>
+    </div>
     <div id="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Drive</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span id="honk-key"><kbd>B</kbd> Honk</span><span><kbd>C</kbd> Camera</span><span><kbd>M</kbd> Map</span></div>
     <div id="outings"><button id="light">${icon('sun')}Last Light</button><button id="trail">${icon('trail')}4×4 Trail</button><button id="beach">${icon('wave')}Beach day</button><button id="daily">${icon('timer')}Daily run</button><button id="compete">${icon('trophy')}Ranks</button></div>
     <button id="journal" title="Trip journal & gear (J)">${icon('book')}<span id="rank"></span></button>
@@ -77,7 +81,7 @@ export function setupHud() {
   )
 }
 
-function minimap(p) {
+function minimap(p, ghostPos = null) {
   const c = el('radar').getContext('2d')
   c.setTransform(2, 0, 0, 2, 216, 216)
   c.clearRect(-108, -108, 216, 216)
@@ -140,6 +144,14 @@ function minimap(p) {
     c.translate(x(stop.s, 0), 15 - (stop.s - p.s) * 0.8)
     circle(9, '#493328')
     circle(6, '#ffbd32')
+    c.restore()
+  }
+  if (ghostPos && Math.abs(ghostPos.s - p.s) < 130) {
+    c.save()
+    c.translate(x(ghostPos.s, -ghostPos.x), 15 - (ghostPos.s - p.s) * 0.8)
+    circle(9.5, 'rgba(78, 246, 255, 0.35)')
+    circle(6.2, '#07222c')
+    circle(4.4, '#62fcff')
     c.restore()
   }
   c.translate(0, 15)
@@ -236,7 +248,7 @@ function dial(p) {
     c.fillRect(-21 + i * 6.9, 64, 5, 8)
   }
 }
-export function hud(p) {
+export function hud(p, ghostInfo = null) {
   const waypoint = approach.find(a => a.s > p.s) || stops[p.stop]
   const here = approach.findLast(a => a.s <= p.s)
   const city = here && p.s < 0 && p.s - here.s < 62
@@ -280,6 +292,32 @@ export function hud(p) {
   }
   el('journal').hidden=!!p.date || learning
   if(!p.date)el('rank').textContent=rankTitle(p)+' · Lv '+(1+Math.floor(p.career.xp/400))
-  minimap(p)
+  const ghostHud = el('ghost-hud')
+  if (ghostHud) {
+    const showGhost = !!p.date && !!ghostInfo?.active && !p.finished
+    ghostHud.hidden = !showGhost
+    if (showGhost) {
+      el('ghost-vs').textContent = 'GHOST · ' + (ghostInfo.label || 'BAJA PRO').toUpperCase()
+      const gapEl = el('ghost-gap')
+      const gs = ghostInfo.pos ? ghostInfo.pos.s : ghostInfo.finished ? 650 : 0
+      const delta = Math.round(p.s - gs)
+      if (!ghostInfo.started) {
+        gapEl.textContent = 'READY'
+        gapEl.className = 'even'
+      } else if (delta >= 3) {
+        gapEl.textContent = `+${delta} m AHEAD`
+        gapEl.className = 'ahead'
+      } else if (delta <= -3) {
+        gapEl.textContent = `${delta} m BEHIND`
+        gapEl.className = 'behind'
+      } else {
+        gapEl.textContent = 'NECK & NECK'
+        gapEl.className = 'even'
+      }
+      el('ghost-bar-you').style.left = clamp(p.s / 650) * 100 + '%'
+      el('ghost-bar-ghost').style.left = clamp(gs / 650) * 100 + '%'
+    }
+  }
+  minimap(p, ghostInfo?.pos || null)
   dial(p)
 }
