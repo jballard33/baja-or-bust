@@ -86,8 +86,9 @@ export function createView(canvas, onTap) {
   const rightCone = new T.Mesh(coneGeo, coneMat)
   rightCone.position.set(0.76, 1.08, -3.05)
   beamGroup.add(leftBeam, leftBeam.target, rightBeam, rightBeam.target, roofBar, roofBar.target, leftCone, rightCone)
-  van.group.add(beamGroup)
+  // Clone ghost BEFORE attaching night headlight cones & spotlights so the ghost stays a crisp rig!
   const ghost = van.group.clone()
+  van.group.add(beamGroup)
   const phantom = new T.MeshStandardMaterial({
     color: 0x48f6ff,
     emissive: 0x10b8d4,
