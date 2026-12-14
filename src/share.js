@@ -3,6 +3,15 @@ import { stamps } from './passport.js'
 import { duration } from './trip.js'
 import { realKm, approach } from './geography.js'
 import { level, rankTitle } from './career.js'
+import { lightCode, total } from './last-light.js'
+
+export function downloadPng(canvas, slug) {
+  const link = document.createElement('a')
+  link.href = canvas.toDataURL('image/png')
+  link.download = 'baja-or-bust-' + slug + '.png'
+  link.click()
+}
+
 export function postcard(canvas, p) {
   const out = document.createElement('canvas')
   out.width = 1440
@@ -52,11 +61,8 @@ export function postcard(canvas, p) {
   c.fillStyle = '#d35024'
   c.font = '800 italic 82px "Barlow Condensed"'
   c.fillText(p.date ? duration(p.elapsed + p.penalty) : p.score + ' PTS', 1389, 934)
-  const link = document.createElement('a')
-  link.href = out.toDataURL('image/png')
   const slug = locationStamp?.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll(' ', '-')
-  link.download = 'baja-or-bust-' + (p.date || slug || 'day-' + p.day) + '.png'
-  link.click()
+  downloadPng(out, p.date || slug || 'day-' + p.day)
 }
 export function tripShareText(p) {
   const place = p.finished ? 'Cabo San Lucas' : p.atStop ? stops[p.stop].name :
@@ -81,6 +87,33 @@ export function tripShareText(p) {
   return parts.join('\n')
 }
 const isPublic = url => /^https?:$/.test(url.protocol) && !['localhost','127.0.0.1','[::1]'].includes(url.hostname)
+
+export function lightInvite(run, page = location) {
+  const code = lightCode(run)
+  const title = 'Baja or Bust · Last Light at Rosarito'
+  const text = 'Can you beat my ' + total(run) + ' pts in Last Light at Rosarito?'
+  if (isPublic(page)) return { title, text, url: page.origin + page.pathname + '?ll=' + code }
+  return { title, text: text + '\nBaja or Bust → Last Light → Enter code ' + code }
+}
+
+// Called only from the result buttons. Dismissing the share sheet is final.
+export async function sendLight(invite, share, device = navigator) {
+  if (share && device.share) {
+    try {
+      await device.share(invite)
+      return 'shared'
+    } catch (error) {
+      if (error?.name === 'AbortError') return 'cancelled'
+    }
+  }
+  try {
+    await device.clipboard.writeText(invite.url || invite.text)
+    return 'copied'
+  } catch {
+    return 'manual'
+  }
+}
+
 export function challengeText(p, best, ghost) {
   const score = p.finished ? Math.round((p.elapsed + p.penalty) * 100) : best
   const url = new URL(location.href)

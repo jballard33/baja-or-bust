@@ -19,11 +19,12 @@ export function judgeScore({ score = 0, turns = 0, barrelTime = 0, airs = 0, wip
 
 // Upgraded Baja Surfing: 2D face + pocket/barrel stalling, interactive mid-air
 // grabs & 360/720 spins, combo trick chains, and 10.0 judge scorecards.
-export function surfSession({ renderer, cue, done, conditions }) {
+export function surfSession({ renderer, cue, done, conditions, rideSeconds }) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(44, 1, 0.055, 600)
   const { height, period, wind, board } = conditions
-  const duration = Math.round(38 + period * 0.7)
+  const rollingStart = rideSeconds != null
+  const duration = rideSeconds ?? Math.round(38 + period * 0.7)
   const rider = surfer(scene, board)
   const water = ocean(scene, conditions)
 
@@ -77,6 +78,9 @@ export function surfSession({ renderer, cue, done, conditions }) {
     barrelTotal = 0,
     barrelScore = 0
   const trickChain = []
+  let airReady = true, lastInput = -Infinity, snapUntil = 0
+  const bottom = rollingStart ? 0.3 : 0.23
+  const lip = rollingStart ? 0.69 : 0.76
 
   const origin = new T.Vector3(),
     target = new T.Vector3()
@@ -90,6 +94,27 @@ export function surfSession({ renderer, cue, done, conditions }) {
     message = text
     show = dur
     if (sound) cue(sound)
+  }
+
+  function standUp() {
+    phase = 'ride'
+    timer = idle = danger = 0
+    velocity = -0.36
+    pocket = 0.05
+    speed = board ? 7.6 : 6.9
+    last = 1
+    best = line
+    airReady = true
+    lastInput = -Infinity
+    snapUntil = 0
+  }
+
+  // Last Light runs straight from the road onto the set wave. The clock
+  // keeps ticking through wipeouts, but a beginner gets back up automatically.
+  if (rollingStart) {
+    line = 0.82
+    standUp()
+    signal('↓ Drop, then ↑ to carve back up', null, 2.2)
   }
 
   const fall = (reason = 'Wipeout!') => {
@@ -147,15 +172,7 @@ export function surfSession({ renderer, cue, done, conditions }) {
       thrust = ease(thrust, 0, 6, dt)
       line = ease(line, 0.82, 3, dt)
       if (timer > 0.08 && (tap || down || pressUp)) {
-        phase = 'ride'
-        timer = 0
-        velocity = -0.36
-        pocket = 0.05
-        idle = 0
-        speed = board ? 7.6 : 6.9
-        last = 1
-        best = line
-        danger = 0
+        standUp()
         score += 35
         addTrick('Drop In')
         signal('On your feet  +35', 'success', 0.85)
@@ -172,11 +189,19 @@ export function surfSession({ renderer, cue, done, conditions }) {
         phase = 'paddle'
         charge = 0.42
         spin = heightGain = 0
+        if (rollingStart) {
+          standUp()
+          signal('Back up!  ↓ Drop then ↑ carve', null)
+        }
       }
     } else if (phase === 'ride') {
       rideTime += dt
       const direction = +up - +down
       const horizontal = +right - +left
+      if (tap && !jump) snapUntil = rideTime + 0.35
+      if (direction || horizontal) lastInput = rideTime
+      // The automatic drop-in alone shouldn't earn a barrel or distance bonus.
+      const active = !rollingStart || rideTime - lastInput < 1.2
       const previous = velocity
       const compression = input.brake ? 1 : 0
       load = ease(load, compression, 7, dt)
@@ -272,11 +297,12 @@ export function surfSession({ renderer, cue, done, conditions }) {
           dt,
         )
 
-        const edge = line < 0.23 ? -1 : line > 0.76 ? 1 : 0
+        const edge = line < bottom ? -1 : line > lip ? 1 : 0
         best = last > 0 ? Math.min(line, best) : Math.max(line, best)
         if (edge && edge !== last && direction === -edge && cooldown <= 0 && timer > 0.36) {
-          const depth = edge < 0 ? 0.23 - best : best - 0.76
-          const snap = load > 0.38
+          const depth = edge < 0 ? bottom - best : best - lip
+          const snap = rollingStart ? rideTime <= snapUntil : load > 0.38
+          snapUntil = 0
           combo = Math.min(8, combo + 1)
           turns++
           const inSweetPocket = Math.abs(pocket) < 0.42
@@ -287,7 +313,7 @@ export function surfSession({ renderer, cue, done, conditions }) {
           score += pts
           speed = Math.min(14.5, speed + 1.35 + 0.42 * load + depth * 4.2)
           splash = snap ? 0.92 : 0.56
-          const name = edge < 0 ? 'Bottom Turn' : snap ? 'Roundhouse Snap' : 'Cutback'
+          const name = edge < 0 ? (snap && rollingStart ? 'Bottom Snap' : 'Bottom Turn') : snap ? 'Roundhouse Snap' : 'Cutback'
           addTrick(name)
           signal(`${name}  +${pts}`, 'pickup', 0.85)
           last = edge
@@ -296,14 +322,17 @@ export function surfSession({ renderer, cue, done, conditions }) {
         }
 
         // Launch Lip Air with Space (or high-speed boost off the lip)!
-        if (line > 0.85 && direction > 0 && (input.brake || speed >= 10.6) && speed >= 7.1 && cooldown <= 0 && timer > 0.48) {
+        if (line < 0.45) airReady = true
+        if (airReady && line > 0.85 && direction > 0 && (input.brake || speed >= 10.6) && speed >= 7.1 && cooldown <= 0 && timer > 0.48) {
+          if (rollingStart) airReady = false
           jumpMax = 1.05 + clamp((speed - 7.5) * 0.05, 0, 0.25)
           jump = jumpMax
           airSpins = 0
           airGrab = false
           danger = 0
           speed *= 0.93
-          signal('AIR! Tap ←/→ to 360 · Hold Space to Grab!', 'air', 0.85)
+          signal(rollingStart ? 'Air! Tap ← or → to spin · Hold Grab' :
+            'AIR! Tap ←/→ to 360 · Hold Space to Grab!', 'air', 0.85)
         }
 
         const exposed = line < 0.065 || line > 0.955 || (tube > 0.78 && pocket < -0.78)
@@ -315,7 +344,7 @@ export function surfSession({ renderer, cue, done, conditions }) {
       const section = Math.sin((rideTime * Math.PI * 2) / (period * 0.72) - 1.45)
       tube = ease(tube, clamp((section - 0.3) * 1.95), 4, dt)
       const shackZone = tube > 0.62 && line > 0.24 && line < 0.68 && pocket > -0.68 && pocket < 0.38 && jump <= 0
-      if (shackZone && phase === 'ride') {
+      if (active && shackZone && phase === 'ride') {
         if (!inBarrel) {
           inBarrel = true
           barrelRun = 0
@@ -346,7 +375,7 @@ export function surfSession({ renderer, cue, done, conditions }) {
         barrelRun = barrelScore = 0
       }
 
-      score += speed * dt * 0.55
+      if (active) score += speed * dt * 0.55
       distance += speed * dt
     }
 
@@ -377,20 +406,29 @@ export function surfSession({ renderer, cue, done, conditions }) {
       hint = message || 'Wipeout!  ·  Paddling back out'
       action = 'Recover'
     } else if (jump > 0) {
-      hint = show > 0 ? message : 'Mid-air! Tap ←/→ to 360 · Hold Space for Grab'
+      hint = show > 0 ? message : rollingStart ? 'Tap ← or → to spin · Hold Grab' :
+        'Mid-air! Tap ←/→ to 360 · Hold Space for Grab'
       action = 'Grab'
     } else {
-      action = line > 0.72 && speed >= 7.1 ? 'Launch Air' : 'Snap'
+      action = airReady && line > 0.72 && speed >= 7.1 ? 'Launch Air' : 'Snap'
       if (danger > 0.15) hint = pocket < -0.68 ? '→ Race out of the closeout!' : line > 0.5 ? '↓ Drop back down!' : '↑ Carve back up!'
       else if (show > 0) hint = message
       else if (tube > 0.52) hint = 'BARREL FORMING! Hold ← to stall inside the green room!'
-      else if (line < 0.23) hint = '↑ Bottom turn  ·  → Pump for speed'
-      else if (line > 0.76) hint = speed >= 7.1 ? '↑ + Space for Lip Air (←/→ 360!) or ↓ Cutback' : '↓ Cutback down the face'
-      else hint = '↑/↓ Carve  ·  ← Stall for barrel  ·  → Pump speed  ·  Space Snap/Air'
+      else if (line < bottom) hint = '↑ Bottom turn  ·  → Pump for speed'
+      else if (line > lip) {
+        hint = '↓ Cutback down the face'
+        if (airReady && speed >= 7.1) hint = rollingStart ? '↓ Cutback or keep climbing and hold Launch Air' :
+          '↑ + Space for Lip Air (←/→ 360!) or ↓ Cutback'
+      }
+      else hint = rollingStart ? 'Reverse ↑/↓ at the edges · Tap Snap as you turn' :
+        '↑/↓ Carve  ·  ← Stall for barrel  ·  → Pump speed  ·  Space Snap/Air'
     }
     const mult = combo > 1 ? ` · ×${(1 + 0.22 * (combo - 1)).toFixed(1)}` : ''
     return {
       score: Math.floor(score),
+      remaining,
+      airborne: jump > 0,
+      turn: phase !== 'ride' || jump ? '' : line < bottom ? 'up' : line > lip ? 'down' : '',
       detail: `${Math.ceil(remaining)}s · ${Math.round(speed * 3.6)} km/h${mult}${inBarrel ? ' · SHACKED!' : ''}`,
       chain: trickChain.join(' → '),
       tube: inBarrel ? 1 : tube * 0.45,
@@ -401,7 +439,7 @@ export function surfSession({ renderer, cue, done, conditions }) {
 
   function step(dt, input) {
     if (ended) return status()
-    dt = Math.min(0.12, dt)
+    dt = Math.min(0.12, dt, remaining)
     const ticks = Math.max(1, Math.ceil(dt * 90))
     for (let i = 0; i < ticks; i++) update(dt / ticks, input)
 
@@ -421,6 +459,7 @@ export function surfSession({ renderer, cue, done, conditions }) {
       load: airGrab ? 1 : load,
       tube,
       splash,
+      sunset: rollingStart ? 1 - remaining / duration : -1,
     }
     const contact = water.animate(dt, pose)
     rider.animate(pose, contact)

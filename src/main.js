@@ -9,7 +9,7 @@ import {campingSession} from './camping.js'
 import {crawlSession} from './crawl.js'
 import {drawBajaMap,realKm,formatCoords,bajaCoords} from './baja-map.js'
 import {expedition,forecast,goals,gear,equipped,knowsShrimp,purchase,level,rankTitle,recordStreak,reward,finishes,choosePaint,rigCatalog,activeRig,ownsRig,selectOrUnlockRig,jobOffer,acceptJob,settleJob} from './career.js'
-import { setupHud, hud, el, icon } from './hud.js'
+import { setupHud, hud, el, icon, surfControls } from './hud.js'
 import { createView } from './view.js'
 import { newTrip, drive, dailyGates, dayCode, duration, advance, surface, park, isNight } from './trip.js'
 import { stops, clamp, coast } from './route.js'
@@ -18,6 +18,8 @@ import { surfSession } from './surf.js'
 import { record, encode, decode, ghostAt } from './ghost.js'
 import { postcard, challengeText, tripShareText } from './share.js'
 import { buildSprintBoard, buildCrawlBoard } from './leaderboard.js'
+import { lightFromQuery } from './last-light.js'
+import { lastLightSession } from './last-light-ui.js'
 
 const audio = new RoadAudio()
 const canvas = el('view')
@@ -78,7 +80,8 @@ const { input, clear: clearKeys } = controls
 const panel = el('panel')
 let samples = [],
   opponent = [],
-  friendReplay = ''
+  friendReplay = '',
+  sprintOrigin = null
 const params = new URLSearchParams(location.search)
 if (/^\d{4}-\d\d-\d\d$/.test(params.get('sprint'))) {
   challenge = params.get('sprint')
@@ -86,7 +89,7 @@ if (/^\d{4}-\d\d-\d\d$/.test(params.get('sprint'))) {
   target = clamp(Math.floor(Number(params.get('beat')) || 0), 0, 999999)
 }
 function save() {
-  if (p.date || p.practice || savedTrip) return
+  if (state === 'light' || p.date || p.practice || savedTrip || sprintOrigin) return
   const copy = { ...p }
   park(copy)
   write(saveKey, copy)
@@ -179,6 +182,7 @@ function shareLesson(hit) {
     button('share','Copy daily challenge','',false,false,'timer')+
     '<p>Open the map with <b>M</b> or tap it. Camps let you surf, cook and sleep. Earn five stamps for two gear credits in your <b>journal (J)</b>.</p>'+
     button('skipguide',savedTrip?'Return to your trip':'Drive to the border','Enter',true,false,'right')+
+    button('light','Last Light at Rosarito','Drive + surf',false,false,'sun')+
     button('learnrace','Start a daily run'),false)
 }
 function passport() {
@@ -197,6 +201,7 @@ function home() {
   else if (p.finished) finish()
   else if (p.atStop) camp()
   else resume()
+  if (p === sprintOrigin) sprintOrigin = null
 }
 function pause() {
   if(lesson) endGuide()
@@ -206,6 +211,7 @@ function pause() {
     'Parked up',
     icon('pause') + (p.date ? 'Punta Baja Sprint' : 'Baja or Bust · Day ' + p.day),
     button('close', 'Resume drive', 'Esc', true) +
+      (!p.date ? button('light','Last Light at Rosarito','Drive + surf',false,false,'sun') : '') +
       (!p.date ? button('guide','Play quick tutorial','≈ 30 sec',false,false,'flag') : '') +
       button('map', 'Baja map & supplies', 'M', false, false, 'map') +
       (!p.date?button('journal','Trip journal & gear','J',false,false,'book')+button('trail','Arroyo Seco 4×4 trail','Rock crawl',false,false,'trail')+button('nightrun',isNight(p)?'Skip to sunrise':'Drive at night (Mex-1)',isNight(p)?'Safe':'Watch for cattle',false,false,'moon')+button('beach','Beach day','Free play',false,false,'wave'):'')+
@@ -262,6 +268,7 @@ function map() {
     <p>${formatCoords(bajaCoords(p.s))} · ${activeRig(p).name} · ${p.spare} spare · ${Math.floor(p.wear)}% wear · ${p.score} pts</p>
     <ul class="route">${items}</ul>${supplies()}` +
       button('close', p.atStop ? 'Back to camp' : 'Keep driving', 'M', true) +
+      button('light','Last Light at Rosarito','Drive + surf',false,false,'sun') +
       button('trail', 'Arroyo Seco 4×4 trail', 'Rock crawl', false, false, 'trail') +
       button('journal','Trip journal, gear & paint','J',false,false,'book') +
       button('photo', 'Save postcard', 'PNG', false, false, 'camera') +
@@ -494,11 +501,7 @@ function surf(){
   const conditions=forecast(p)
   surfTube=0
   fullScreen('surf',`<div class="field-title"><div class="tag">${icon('wave')} ${conditions.spot} · ${conditions.height} m</div><h1 id="ride-score">0 pts</h1><span id="ride-stats"></span><div class="surf-chain" id="ride-chain"></div></div>
-    <div class="field-bottom"><div class="field-hint" id="ride-tip"></div><div class="field-controls">
-    <button data-drive="left" title="Stall / 360">${icon('left')} Stall</button>
-    <button data-drive="right" title="Pump / 360">${icon('right')} Pump</button>
-    <button data-drive="down">${icon('down')} Drop</button><button data-drive="up">${icon('up')} Climb</button>
-    <button class="wide-key" data-drive="brake"><span id="ride-action">Paddle</span><kbd>Space</kbd></button></div></div>`)
+    <div class="field-bottom"><div class="field-hint" id="ride-tip"></div>${surfControls()}</div>`)
   cue('splash')
   mini=surfSession({renderer:view.renderer,cue,conditions,done:r=>{
     surfTube=0
@@ -543,6 +546,19 @@ function sleep(sheltered){
     p.score+=r.comfort*2
     results(r.comfort+'% comfort',icon('sun')+(r.early?'6:30 AM':'11:00 AM')+' · Day '+p.day,`You woke up with ${Math.ceil(p.energy)}% energy. ${forecast(p).wind} kt wind at the point. +${r.comfort*2} points.`,note)
   }})
+}
+function lastLight(friend = null) {
+  if (lesson) endGuide()
+  switchState('light')
+  mini = lastLightSession({
+    panel, view, button, cue, clear: clearKeys, read, write, friend,
+    exit() {
+      view.markGates(stamps)
+      view.reset(p)
+      home()
+      if (state === 'drive' && p.s === origin && !read(guideKey, false)) startGuide()
+    },
+  })
 }
 const best = () => read('baja.best.' + (p.date || challenge || dayCode()), 0)
 function sprintBoardHtml(date, playerTicks) {
@@ -590,7 +606,7 @@ function race() {
 }
 function tour(reset = false) {
   view.positionGhost(null, p)
-  p = reset ? expedition(p) : load()
+  p = reset ? expedition(p) : sprintOrigin || load()
   view.markGates(stamps)
   view.reset(p)
   save()
@@ -633,6 +649,7 @@ function finish() {
 
 const actions = {
   close: home,
+  light: lastLight,
   passport,
   guide:()=>startGuide(true),
   skipguide:skipGuide,
@@ -785,6 +802,7 @@ function soundIcon() {
 }
 function act(name) {
   audio.cue('click')
+  if (state === 'light') return mini.action(name)
   if (state === 'incident') resolve(name)
   else {
     if(lesson==='road' && ['map','journal','passport','pause','daily','trail','beach'].includes(name)) endGuide()
@@ -792,6 +810,7 @@ function act(name) {
   }
 }
 for (const [id, name] of Object.entries({
+  light: 'light',
   snapshot:'photo','skip-guide':'skipguide','road-task':'passport',trail:'trail',beach:'beach',journal:'journal',map: 'map',
   waypoint: 'map',
   dash: 'map',
@@ -830,6 +849,10 @@ const unlock = () => {
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return
   unlock()
+  if (state === 'light') {
+    if (!e.repeat) mini.keydown(e)
+    if (e.target.closest?.('input') || !keys[e.code] || mini?.mode === 'menu') return
+  }
   if (keys[e.code]) {
     e.preventDefault()
     if (!e.repeat && (state==='drive' || mini)) controls.press(e.code, keys[e.code])
@@ -872,7 +895,11 @@ document.addEventListener('pointerdown', unlock)
 bindTouchControls(controls)
 window.addEventListener('blur', () => {
   clearKeys()
+  if (state === 'light') mini.pause()
   if (state==='overnight'||state === 'drive' && (p.speed || (started && p.date))) pause()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === 'light') mini.pause()
 })
 window.addEventListener('pagehide', save)
 function event(code) {
@@ -985,23 +1012,25 @@ function loop(now) {
     }
   }
   controls.endFrame()
-  if(state!=='surf'&&state!=='cook'&&state!=='crawl'&&
+  if(state!=='light'&&state!=='surf'&&state!=='cook'&&state!=='crawl'&&
     now - worldTime >=
     (state==='overnight'||state === 'drive' && (p.speed || input.forward || input.back) ? 0 : state === 'drive' ? 30 : 65)
   ) {
     view.render(p, Math.min(0.13, (now - worldTime) / 1000), state, input,mini?.scene)
     worldTime = now
   }
-  const speed = Math.abs(p.speed)
+  const vehicle = state === 'light' ? mini.rig : p
+  const speed = Math.abs(vehicle.speed)
   audio.update({
     speed: state === 'crawl' ? (input.forward || input.back ? 6 : 0) : speed,
     rpm: state === 'crawl'
       ? 950 + (input.forward || input.back ? 1450 : 0)
       : 850 + Math.min(1, speed / 5) * 1200 + (speed % 6.4) * 198 + (input.forward ? 370 : 0),
     throttle: input.forward ? 1 : 0,
-    surface: state === 'crawl' ? 'dirt' : surface(p),
-    coast: state==='crawl'?0:coast(p.s),
+    surface: state === 'crawl' ? 'dirt' : surface(vehicle),
+    coast: state==='crawl'?0:coast(vehicle.s),
     mode:
+      state === 'light' ? mini.mode :
       state === 'crawl'
         ? 'drive'
         : state === 'cook'
@@ -1013,7 +1042,7 @@ function loop(now) {
               : state === 'drive'
                 ? 'drive'
                 : 'menu',
-    tube: state === 'surf' ? surfTube : 0,
+    tube: state === 'light' ? mini.tube : state === 'surf' ? surfTube : 0,
     dt,
   })
   requestAnimationFrame(loop)
@@ -1021,10 +1050,20 @@ function loop(now) {
 recordStreak(p, dayCode())
 radioLabel()
 soundIcon()
-view.markGates(stamps)
-view.reset(p)
-home()
-if (challenge) daily()
-else if (!read(guideKey, false) && p.s===origin && state==='drive') startGuide()
+const lightTarget = lightFromQuery(params)
+if (lightTarget) lastLight(lightTarget)
+else {
+  view.markGates(stamps)
+  view.reset(p)
+  if (challenge) {
+    // A direct ghost link never needs to park or resave the loaded trip.
+    sprintOrigin = p
+    daily()
+  } else {
+    home()
+    if (!read(guideKey, false) && p.s===origin && state==='drive') startGuide()
+    if (params.has('ll')) toast('Invalid Last Light challenge')
+  }
+}
 document.fonts.ready.then(() => hud(p))
 requestAnimationFrame(loop)

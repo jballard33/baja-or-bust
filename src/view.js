@@ -152,7 +152,7 @@ export function createView(canvas) {
   function markGates(list) {
     gates.clear()
     for (const { s, lane, kind, id } of list) {
-      const color = kind === 'photo' ? lagoon : gold
+      const color = kind === 'photo' || kind === 'coast' ? lagoon : gold
       const pair = new T.Group()
       pair.position.set(road(s) + lane, elevation(s) + 0.06, -s)
       pair.userData.stamp = id
@@ -300,7 +300,7 @@ export function createView(canvas) {
     gates.children.forEach((pair, i) => {
       const ahead = -pair.position.z - s
       pair.visible = ahead < 190 && ahead >= -11 && !p.atStop && !p.finished &&
-        (p.date ? i >= p.gate : !p.practice && !p.stamps.includes(pair.userData.stamp))
+        (p.date || p.lastLight ? i >= p.gate : !p.practice && !p.stamps.includes(pair.userData.stamp))
     })
     if (dt === 0 || Math.abs(a - bearing) > 1.35) bearing = a
     bearing += (a + (heading - a) * 0.64 - bearing) * ease(5.7)

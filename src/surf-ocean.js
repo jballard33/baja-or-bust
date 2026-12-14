@@ -60,6 +60,7 @@ function horizon(scene, uniforms, rng) {
       }`,
       fragmentShader: `varying vec3 world;
       ${noise}
+      uniform float sunset;
       void main(){
         vec3 d=normalize(world-cameraPosition);
         float h=max(0.,d.y);
@@ -69,9 +70,18 @@ function horizon(scene, uniforms, rng) {
         float n=grain(uv)*.75+.25*grain(uv*2.7);
         float clouds=smoothstep(.445,.54,n)*smoothstep(.013,.065,h);
         sky=mix(sky,mix(vec3(1.,.94,.8),vec3(.97,.76,.64),smoothstep(.52,.65,n)),clouds*.88);
-        float glow=distance(d,sunDir);
-        sky+=vec3(.72,.46,.13)*exp(-glow*5.4)+vec3(.43,.36,.27)*exp(-glow*17.);
-        sky=mix(sky,vec3(1.,1.,.93),1.-smoothstep(.047,.049,glow));
+        if(sunset>=0.){
+          vec3 dusk=mix(vec3(1.,.66,.28),vec3(.97,.34,.28),smoothstep(.0,.22,h));
+          dusk=mix(dusk,vec3(.22,.14,.4),smoothstep(.18,.49,h));
+          sky=mix(dusk,vec3(1.,.76,.52),clouds*.63);
+          float lastSun=distance(d,normalize(vec3(.84,.17-.16*sunset,-.76)));
+          sky+=vec3(.7,.38,.1)*exp(-lastSun*6.);
+          sky=mix(sky,vec3(1.,1.,.8),1.-smoothstep(.068,.071,lastSun));
+        }else{
+          float glow=distance(d,sunDir);
+          sky+=vec3(.72,.46,.13)*exp(-glow*5.4)+vec3(.43,.36,.27)*exp(-glow*17.);
+          sky=mix(sky,vec3(1.,1.,.93),1.-smoothstep(.047,.049,glow));
+        }
         gl_FragColor=vec4(sky,1.);
       }`,
     }),
@@ -367,6 +377,7 @@ export function ocean(scene, conditions) {
     wake = new Float32Array(12)
   let lastTrail = 0
   const uniforms = {
+    sunset: { value: -1 },
     baseH: { value: 1 },
     clock: { value: 0 },
     travel: { value: 0 },
@@ -389,6 +400,7 @@ export function ocean(scene, conditions) {
       const peel = -2.49 + 1.26 * tube + 0.18 * sin(time * 1.06)
       uniforms.baseH.value = baseH
       uniforms.clock.value = time
+      uniforms.sunset.value = pose.sunset
       uniforms.travel.value = distance
       uniforms.peel.value = peel
       uniforms.air.value = heightGain

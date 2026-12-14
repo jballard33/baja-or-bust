@@ -124,7 +124,7 @@ export function drive(p, input, dt, gates = []) {
   }
   const ds = abs(delta)
   if (!ds) return
-  if (!p.date) {
+  if (!p.date && !p.lastLight) {
     p.elapsed += dt
     p.fuel = Math.max(0, p.fuel - ds * (sand ? 0.034 : 0.019))
     p.energy = Math.max(0, p.energy - ds * 0.013)
@@ -141,6 +141,7 @@ export function drive(p, input, dt, gates = []) {
     if (p.date) p.penalty += 1
     return 'bump'
   }
+  if (p.lastLight) return
   if (p.date) {
     const gate = gates[p.gate]
     if (gate && p.s >= gate.s) {

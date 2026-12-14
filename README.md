@@ -8,7 +8,20 @@ Open [dist/index.html](dist/index.html) in a browser after building. The first v
 
 Press **M** or tap the map to open the route and road passport. Each of 23 locations offers a lane, speed or photo challenge. Aim for the marked lane and follow the speed target. Brake to a stop in a turquoise box to unlock its postcard. Reverse and approach again to retry a missed gate. Chain successes for up to 4× points. Five stamps in a trip earn two permanent gear credits.
 
-Use the pause menu to jump into **Beach day**, **4×4 Trail** or **Daily run**.
+Use the pause menu to jump into **Last Light**, **Beach day**, **4×4 Trail** or **Daily run**.
+
+## Last Light at Rosarito
+
+You have 60 seconds to drive from San Diego and surf before sunset. Hold ↑ to start. Steer through the first pair of flags to choose your line.
+
+- **Left · Slalom** has eight alternating gates worth 260 points each.
+- **Right · Coast** has six gates worth 200 points each and gives you four extra seconds.
+
+Hit the center of a gate for 100 extra points. The faster you get to Rosarito, the longer you can ride. You start on your feet. Alternate ↓ and ↑ near the edges of the wave, following the lit buttons. Tap **Snap** or Space as you turn for a bonus. Climb through the lip with Space held to launch, then tap ← or → to spin.
+
+Press **R** or tap **Retry same set** for another shot at the same gates and swell. **New swell** rolls a different set. **Copy challenge link** sends the current result to your clipboard. A friend can open it directly and compare road and surf points separately. Offline, paste the invitation or the 14-character code printed on the PNG postcard into **Last Light → Enter code**. Challenges use a stock rig, leave your trip alone and store a separate best per set on this device. The code checks for typos. Scores are on the honor system.
+
+## Controls
 
 | Control | Action |
 | --- | --- |

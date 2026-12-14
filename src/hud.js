@@ -37,6 +37,13 @@ const tool = (id, label, k) =>
   `<button id="${id}" aria-label="${label}" title="${label}" class="tool">${icon(k)}</button>`
 export const logo =
   '<div class="logo"><span>BAJA</span> <b>OR BUST</b><svg viewBox="0 0 265 17"><path d="M1 12Q96 -2 265 4L220 7l12 1-114 2-79 6 14-4Z" fill="#fc652f"/></svg></div>'
+export function surfControls() {
+  return `<div class="field-controls">
+    <button data-drive="left" title="Stall / 360">${icon('left')} Stall</button>
+    <button data-drive="right" title="Pump / 360">${icon('right')} Pump</button>
+    <button data-drive="down">${icon('down')} Drop</button><button data-drive="up">${icon('up')} Climb</button>
+    <button class="wide-key" data-drive="brake"><span id="ride-action">Paddle</span><kbd>Space</kbd></button></div>`
+}
 export function setupHud() {
   document.body.insertAdjacentHTML(
     'beforeend',
@@ -61,7 +68,7 @@ export function setupHud() {
       <i id="lesson-meter"></i>
     </div>
     <div id="hints"><span><kbd>↑</kbd><kbd>↓</kbd> Drive</span><span><kbd>←</kbd><kbd>→</kbd> Steer</span><span><kbd>Space</kbd> Brake</span><span><kbd>C</kbd> Camera</span><span><kbd>M</kbd> Map</span></div>
-    <div id="outings"><button id="trail">${icon('trail')}4×4 Trail</button><button id="beach">${icon('wave')}Beach day</button><button id="daily">${icon('timer')}Daily run</button></div>
+    <div id="outings"><button id="light">${icon('sun')}Last Light</button><button id="trail">${icon('trail')}4×4 Trail</button><button id="beach">${icon('wave')}Beach day</button><button id="daily">${icon('timer')}Daily run</button></div>
     <button id="journal" title="Trip journal & gear (J)">${icon('book')}<span id="rank"></span></button>
     <div id="touch"><div>${Object.entries({left:'Steer left',right:'Steer right',down:'Brake and reverse',up:'Accelerate'}).map(([k,label]) => `<button type="button" aria-label="${label}" data-drive="${k}">${icon(k)}</button>`).join('')}</div></div>
   </div>
