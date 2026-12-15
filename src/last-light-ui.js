@@ -17,7 +17,7 @@ function newSeed(previous) {
 const back = '<button class="close" data-action="exitlight" aria-label="Back to road trip">' + icon('close') + '</button>'
 const pad = (dir, label) => `<button data-drive="${dir}" aria-label="${label}">${icon(dir)}</button>`
 
-export function lastLightSession({ panel, view, button, cue, clear, read, write, exit, friend }) {
+export function lastLightSession({ panel, view, button, cue, clear, read, write, exit, friend, activity }) {
   const canvas = view.renderer.domElement
   // A shared link skips the normal HUD, which usually loads the postcard font.
   document.fonts.load('98px "Permanent Marker"')
@@ -140,6 +140,7 @@ export function lastLightSession({ panel, view, button, cue, clear, read, write,
   }
 
   function catchWave() {
+    activity.mark('light_wave')
     playScreen('wave')
     cue('splash')
     wave = surfSession({
@@ -158,7 +159,9 @@ export function lastLightSession({ panel, view, button, cue, clear, read, write,
       }
     } else if (stage === 'road') {
       flashTime -= dt
+      const moving = run.started
       const event = driveRun(run, input, dt, gateFeedback)
+      if (!moving && run.started) activity.play('light_start')
       if (event === 'wave') {
         catchWave()
         return surfStep(0, input)
@@ -198,6 +201,7 @@ export function lastLightSession({ panel, view, button, cue, clear, read, write,
   }
 
   function finish(tricks) {
+    activity.mark('light_finish')
     run.surf = tricks.score
     waveShot ??= snapshot(canvas, 0.5)
     wave.dispose()
@@ -261,10 +265,14 @@ export function lastLightSession({ panel, view, button, cue, clear, read, write,
       if (other) briefing(other)
       else panel.querySelector('.light-note').textContent = 'Invalid code. Paste the entire Last Light code or link.'
     }
-    if (name === 'printlight') downloadPng(el('light-print'), 'last-light-' + run.seed)
+    if (name === 'printlight') {
+      downloadPng(el('light-print'), 'last-light-' + run.seed)
+      activity.mark('postcard')
+    }
     if (name === 'sendlight' || name === 'copylight') {
       const note = panel.querySelector('.light-note')
       const result = await sendLight(invite, name === 'sendlight')
+      if (result === 'copied' || result === 'shared') activity.shared('light')
       if (!note.isConnected || result === 'cancelled' || result === 'shared') return
       note.hidden = false
       note.textContent = result === 'manual' ? 'Select and copy your challenge below.' :

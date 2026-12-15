@@ -1,0 +1,11 @@
+{
+  "name": "baja-or-bust",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "keep_vars": true,
+  "build": { "command": "npm run build" },
+  "assets": { "directory": "./dist" },
+  "d1_databases": [
+    { "binding": "GAMEPLAY", "database_name": "baja-or-bust-gameplay" }
+  ]
+}

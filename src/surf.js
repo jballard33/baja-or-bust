@@ -19,7 +19,7 @@ export function judgeScore({ score = 0, turns = 0, barrelTime = 0, airs = 0, wip
 
 // Upgraded Baja Surfing: 2D face + pocket/barrel stalling, interactive mid-air
 // grabs & 360/720 spins, combo trick chains, and 10.0 judge scorecards.
-export function surfSession({ renderer, cue, done, conditions, rideSeconds }) {
+export function surfSession({ renderer, cue, done, conditions, rideSeconds, onPaddle }) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(44, 1, 0.055, 600)
   const { height, period, wind, board } = conditions
@@ -157,6 +157,7 @@ export function surfSession({ renderer, cue, done, conditions, rideSeconds }) {
 
     if (phase !== 'wait') remaining = Math.max(0, remaining - dt)
     if (phase === 'wait' && (up || input.brake || down || right)) {
+      onPaddle?.()
       phase = 'paddle'
       timer = 0
       cue('splash')

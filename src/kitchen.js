@@ -294,7 +294,7 @@ function makeIllustration(g) {
   return { coast, stove, platter, foodPiece, oval, rect, around, lime, herb }
 }
 
-export function kitchenSession({ root, cue, done, recipe = 'fish', upgraded = false, allowShrimp = true }) {
+export function kitchenSession({ root, cue, done, recipe = 'fish', upgraded = false, allowShrimp = true, onCook }) {
   let selProtein = recipe === 'shrimp' && allowShrimp ? 'shrimp' : 'fish'
   let selSide = 'slaw'
   let selFinish = 'crema'
@@ -430,6 +430,7 @@ export function kitchenSession({ root, cue, done, recipe = 'fish', upgraded = fa
   }
 
   function startCookout() {
+    onCook?.()
     phase = 'cook'
     picker.hidden = true
     dock.hidden = false

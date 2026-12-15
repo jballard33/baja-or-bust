@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src __GAME_ORIGIN__; font-src data:; base-uri 'none'; form-action 'none'">
+  <title>Player activity · Baja or Bust</title>
+  <!-- __LICENSE__ -->
+  <style>
+    @font-face { font-family: Ridge; font-weight: 800; src: url(data:font/woff2;base64,__BARLOW__) format('woff2') }
+    :root { --ink:#123c3c; --muted:#576d67; --line:#dddeda; --sea:#08796e; --sand:#ffbe58; --paper:#fffefa }
+    * { box-sizing:border-box }
+    body { margin:0; background:#f3f2e9; color:var(--ink); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-variant-numeric:tabular-nums }
+    main, header div { width:min(1100px,92%); margin:auto }
+    header { background:var(--ink); color:white; border-bottom:4px solid var(--sand) }
+    header div { position:relative; padding:30px 0 25px }
+    header svg { position:absolute; bottom:0; height:96%; max-width:46%; right:0 }
+    .overline, th, .kpi span { font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase }
+    .overline { color:var(--sand); letter-spacing:2px }
+    h1,h2,.kpi strong { margin:0; font:800 28px/1.12 Ridge,Impact,sans-serif; text-transform:uppercase }
+    h1 { font-size:clamp(36px,5.4vw,60px) }
+    h2 { font-size:24px }
+    button { cursor:pointer; border:0; border-radius:6px; padding:8px 13px; color:var(--ink); font:inherit; font-weight:600; background:transparent }
+    button:focus-visible { outline:3px solid #de7935; outline-offset:1px }
+    button:hover { background:#e4ebe6 }
+    button[aria-pressed="true"] { background:var(--ink); color:white }
+    button:disabled { opacity:.6; cursor:progress }
+    #ranges, #refresh { border:1px solid #cccdc6; border-radius:9px; background:var(--paper) }
+    #ranges { padding:3px }
+    #refresh { padding:11px 15px }
+    #refresh:hover { border-color:var(--sea) }
+    nav,.heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px }
+    nav { padding:20px 0 }
+    #status { margin-left:auto; color:var(--muted); font-size:13px }
+    #notice { padding:15px; margin:0 0 14px; border-left:4px solid #db732d; background:#fff6df }
+    .grid, .metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-bottom:14px }
+    .metrics { grid-template-columns:repeat(4,minmax(0,1fr)) }
+    section,.kpi { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:20px 22px }
+    .kpi { display:grid; gap:4px }
+    .kpi strong { font-size:46px; color:var(--sea) }
+    .kpi:first-child { background:var(--ink); color:white; border-color:var(--ink) }
+    .kpi:first-child strong { color:var(--sand) }
+    .kpi:first-child small { color:#e0efea }
+    p,small,footer,.legend,th,.meta { color:var(--muted); font-size:13px; margin:5px 0 0 }
+    footer { margin:20px 0 35px; max-width:88ch }
+    section.wide { grid-column:1/-1 }
+    .legend i { display:inline-block; width:11px; height:11px; border-radius:3px; margin:0 5px 0 14px; vertical-align:-1px; background:#9acfc4 }
+    .legend i:last-child { background:var(--sea) }
+    #chart { height:154px; display:flex; border-bottom:1px solid #aec3bd; margin:12px auto 0; background:linear-gradient(to bottom,#e2e9e5 1px,transparent 1px) 0 0/100% 33.33% }
+    #chart button { display:flex; flex:1; min-width:0; padding:0; justify-content:center; align-items:end; border-radius:0 }
+    #chart button:hover, #chart button:focus { background:#f2eddc }
+    #chart i { width:33%; max-width:35px; background:#9acfc4; border-radius:3px 3px 0 0 }
+    #chart i:last-child { background:var(--sea) }
+    #ticks { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; margin-top:6px }
+    #detail { font-weight:600; margin:8px 0 0; font-size:13px }
+    .row { margin-top:14px }
+    .row div { display:flex; justify-content:space-between; gap:12px }
+    .row b { white-space:nowrap }
+    meter { display:block; appearance:none; width:100%; border:0; border-radius:4px; height:6px; margin-top:5px; background:#e8efea }
+    meter::-webkit-meter-bar { height:6px; border:none; background:#e8efea }
+    meter::-webkit-meter-optimum-value { background:var(--sea); border-radius:4px }
+    meter::-moz-meter-bar { background:var(--sea) }
+    table { width:100%; margin:14px 0 0; border-collapse:collapse; text-align:right }
+    th,td { border-top:1px solid #e7e8e2; padding:10px 0 }
+    th { font-size:10px; letter-spacing:.7px }
+    th:first-child, td:first-child { text-align:left }
+    td:last-child { color:var(--sea); font-weight:700 }
+    @media(max-width:780px) {
+      .metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .grid { grid-template-columns:minmax(0,1fr) }
+      #status { order:3; width:100%; margin:0 }
+      .grid,.metrics { gap:10px }
+      header svg { max-width:32% }
+      section,.kpi { padding:16px }
+      button { padding:8px 9px; font-size:13px }
+      #refresh { padding:11px }
+      .kpi strong { font-size:37px }
+      .legend i:first-child { margin-left:0 }
+      .overline,.kpi span { letter-spacing:.8px }
+    }
+    @media(max-width:440px) { header svg { display:none } .kpi { padding:12px } td { font-size:13px } }
+  </style>
+</head>
+<body>
+  <header><div>
+    <span class="overline">Baja or Bust &nbsp; / &nbsp; Private report</span>
+    <h1>Player activity</h1>
+    <svg viewBox="0 0 420 145" aria-hidden="true" preserveAspectRatio="xMaxYMax meet">
+      <circle cx="276" cy="81" r="56" fill="#ffbe58"/>
+      <path d="M20 126 99 86 138 101 180 67 245 105 295 85 319 90 372 61 420 77V145H0" fill="#517b70"/>
+      <path d="M0 145 89 120 160 130 263 100 311 109 402 91 420 104V145" fill="#79b4a1"/>
+      <path d="M82 145 213 125 302 132 404 115 420 122V145" fill="#0b2e30"/>
+      <path d="M261 101Q205 111 259 115T277 127Q236 131 221 145H166Q197 131 260 124T250 117Q190 111 261 101" fill="#ffdf9d"/>
+      <path d="M354 130V40M354 94Q331 94 331 76V65M354 78Q374 78 374 56V49M116 144V90M116 119Q101 119 101 105" stroke="#0b2e30" stroke-width="11" stroke-linecap="round" fill="none"/>
+      <path d="M162 29q8 -3 14 5 4 -9 13 -9M196 45q5 -2 9 3 3 -6 8 -6" fill="none" stroke="#9bd7c6" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+  </div></header>
+  <main>
+    <nav aria-label="Report settings">
+      <div id="ranges" role="group" aria-label="Period in Pacific time">
+        <button data-days="1" aria-pressed="false">Today</button>
+        <button data-days="7" aria-pressed="true">7 days</button>
+        <button data-days="30" aria-pressed="false">30 days</button>
+      </div>
+      <span id="status" role="status"></span>
+      <button id="refresh">↻ Refresh</button>
+    </nav>
+    <p id="notice" role="alert" hidden></p>
+    <div id="report" hidden>
+      <div class="metrics" id="totals"></div>
+      <div class="grid">
+        <section class="wide" id="history">
+          <div class="heading"><h2>Daily activity</h2><div class="legend"><i></i>Game loaded<i></i>Started playing</div></div>
+          <div id="chart" role="group" aria-label="Select a day for exact counts"></div>
+          <div id="ticks"></div>
+          <div id="detail" aria-live="polite"></div>
+        </section>
+        <section><h2>Activities</h2><p>How often does a start turn into a finish?</p>
+          <table><thead><tr><th>Activity</th><th>Starts</th><th>Finishes</th><th>Rate</th></tr></thead><tbody id="modes"></tbody></table>
+          <p id="light-wave"></p>
+        </section>
+        <section><h2>Rigs driven</h2><p>Highway or full crawl. A load can include multiple rigs.</p><div id="rigs"></div></section>
+        <section><h2>Quick tutorial</h2><p>Players can skip a step or replay the lesson.</p><div id="guide"></div></section>
+        <section><h2>Misión Santa María</h2><p>Full trail only. Reaching a gate includes missed gates.</p><div id="trail"></div></section>
+        <section><h2>Sharing &amp; ghosts</h2><p>Copies and link opens are independent counts.</p><div id="shares"></div></section>
+        <section><h2>Highway &amp; stops</h2><p>Driving time adds up across the road trip during a load.</p><div id="drive"></div></section>
+        <section><h2>Jeep preview</h2><div id="jeep"></div></section>
+        <section><h2>Radio &amp; road life</h2><div id="extras"></div></section>
+      </div>
+    </div>
+    <footer>Keep this file private. It contains the key for reading these totals. Each action counts once per game load. Reloads count again and players can opt out. Counts use Pacific time when events arrive. A dash means the rate has no starts or more finishes than starts, which can happen across midnight. No individual player history is stored.</footer>
+  </main>
+  <script>
+    const labels = __LABELS__
+    const el = id => document.getElementById(id)
+    const number = n => n.toLocaleString('en-US')
+    const ratio = (n, d) => d && n <= d ? Math.round(100 * n / d) + '%' : '—'
+    const date = day => new Date(day + 'T12:00Z').toLocaleDateString('en-US', {
+      month: 'short', day: 'numeric', timeZone: 'UTC',
+    })
+    const modes = {
+      crawl: 'Rock crawl', sprint: 'Daily sprint', light: 'Last Light',
+      surf: 'Surfing', cook: 'Cooking', camp: 'Camping',
+    }
+    const groups = {
+      rigs: ['rig_wrangler','rig_sprinter','rig_tacoma','rig_bronco'],
+      guide: ['guide_open','guide_road','guide_crawl','guide_hit','guide_share','guide_skip'],
+      trail: ['crawl_start','crawl_first','crawl_half','crawl_finish','crawl_clean','crawl_winch'],
+      shares: ['share_sprint','link_sprint','ghost_friend','share_crawl','link_crawl','share_light','link_light','recap','postcard'],
+      drive: ['road','drive_60','drive_300','stop_0','stop_1','stop_2','stop_3','stop_4'],
+      jeep: ['jeep_link','jeep_preview','jeep_take','jeep_trail'],
+      extras: ['radio_surf','radio_sunset','radio_cumbia','horn','night','job','gear'],
+    }
+    let days = 7, historyRows = []
+    const zeroes = () => Object.fromEntries(Object.keys(labels).map(k => [k, 0]))
+
+    function readRows({ today, rows }) {
+      const start = Date.parse(today + 'T12:00Z')
+      const calendar = new Map()
+      for (let i = 29; i >= 0; i--) {
+        const day = new Date(start - i * 86400000).toISOString().slice(0, 10)
+        calendar.set(day, { day, ...zeroes() })
+      }
+      for (const { day, event, loads } of rows) {
+        if (calendar.has(day) && Object.hasOwn(labels, event) && Number.isSafeInteger(loads) && loads >= 0)
+          calendar.get(day)[event] = loads
+      }
+      return [...calendar.values()]
+    }
+
+    function historyChart(rows) {
+      el('history').hidden = days === 1
+      const top = Math.max(1, ...rows.map(r => Math.max(r.ready, r.played)))
+      el('chart').replaceChildren()
+      for (const row of rows) {
+        const b = document.createElement('button')
+        const tip = date(row.day) + ' · ' + number(row.ready) + ' loads · ' + number(row.played) + ' started playing'
+        b.setAttribute('aria-label', tip)
+        b.innerHTML = [row.ready, row.played].map(n => '<i style="height:' + (94 * n / top) + '%"></i>').join('')
+        b.onmouseenter = b.onclick = b.onfocus = () => { el('detail').textContent = tip }
+        el('chart').append(b)
+      }
+      el('chart').lastChild.onclick()
+      el('ticks').innerHTML = [rows[0], rows[Math.floor(days / 2)], rows.at(-1)]
+        .map(r => '<span>' + date(r.day) + '</span>').join('')
+    }
+
+    function render() {
+      if (!historyRows.length) return
+      const rows = historyRows.slice(-days)
+      const t = zeroes()
+      for (const row of rows) for (const key of Object.keys(labels)) t[key] += row[key]
+      const span = days === 1 ? date(rows[0].day) : date(rows[0].day) + ' – ' + date(rows.at(-1).day)
+      el('report').hidden = false
+      el('notice').hidden = Object.values(t).some(Boolean)
+      el('notice').textContent = 'No actions recorded in this period yet. Refresh after someone plays on the live site.'
+      el('totals').innerHTML = [
+        ['Game loads', t.ready, span + ' · PT'],
+        ['Started playing', t.played, ratio(t.played,t.ready) + ' of loads'],
+        ['Crawls finished', t.crawl_finish, number(t.crawl_start) + ' started'],
+        ['Challenge shares', t.share, 'Copied or shared a link'],
+      ].map(([name, value, note]) => '<div class="kpi"><span>' + name + '</span><strong>' + number(value) +
+        '</strong><small>' + note + '</small></div>').join('')
+      historyChart(rows)
+      el('light-wave').textContent = labels.light_wave + ' · ' + number(t.light_wave)
+      el('modes').innerHTML = Object.entries(modes).map(([id, title]) => {
+        const starts = t[id + '_start'], finishes = t[id + '_finish']
+        return '<tr><td>' + title + '</td><td>' + number(starts) + '</td><td>' + number(finishes) +
+          '</td><td>' + ratio(finishes, starts) + '</td></tr>'
+      }).join('')
+      for (const [id, keys] of Object.entries(groups)) {
+        const top = Math.max(1, ...keys.map(k => t[k]))
+        const sorted = id === 'rigs' ? [...keys].sort((a,b) => t[b] - t[a]) : keys
+        el(id).innerHTML = sorted.map(k => '<div class="row"><div><span>' + labels[k] + '</span><b>' +
+          number(t[k]) + '</b></div><meter aria-hidden="true" min="0" max="' + top + '" value="' +
+          t[k] + '"></meter></div>').join('')
+      }
+    }
+
+    async function refresh() {
+      el('refresh').disabled = true
+      el('status').textContent = 'Loading counts…'
+      try {
+        const response = await fetch('__GAME_ORIGIN__/api/gameplay/report', {
+          headers: { Authorization: 'Bearer __READER_KEY__' },
+          credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
+          signal: AbortSignal.timeout(15000),
+        })
+        if (!response.ok) throw new Error(String(response.status))
+        historyRows = readRows(await response.json())
+        render()
+        el('status').textContent = 'Updated ' + new Date().toLocaleTimeString('en-US', {
+          timeZone:'America/Los_Angeles', hour:'numeric', minute:'2-digit', second:'2-digit',
+        }) + ' PT'
+      } catch (error) {
+        el('status').textContent = 'Refresh failed'
+        el('report').hidden = true
+        historyRows = []
+        el('notice').hidden = false
+        el('notice').textContent = error.message === '401' ? 'This file’s key is no longer valid. Open the latest private report.'
+          : 'Could not reach the game report. Check your connection and try refreshing in a browser.'
+      } finally { el('refresh').disabled = false }
+    }
+    el('refresh').onclick = refresh
+    for (const button of document.querySelectorAll('[data-days]')) {
+      button.onclick = () => {
+        el('ranges').querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false')
+        button.setAttribute('aria-pressed', 'true')
+        days = Number(button.dataset.days)
+        render()
+      }
+    }
+    refresh()
+  </script>
+</body>
+</html>

@@ -49,10 +49,21 @@ Open the pause menu or route map to export a PNG postcard. Trips and personal be
 
 ## Develop
 
-Use Node 22.12 or newer. Run `npm ci`, then `npm run dev`. Run `npm test` for deterministic gameplay and replay checks. Run `npm run build` to produce the self-contained HTML file. It can be hosted directly on a static site.
+Use Node 22.13 or newer. Run `npm ci`, then `npm run dev`. Run `npm test` for gameplay, replay and analytics checks. Run `npm run build` to produce the self-contained HTML file. It can be hosted directly on a static site.
 
 The world is procedural and the road is compressed for play. Choose from four modeled rigs including the Baja Sprinter 4×4, Jeep Wrangler JL, Sierra Tacoma Overland and ’76 Baja Bronco 4×4. Third-party licenses for Three.js and fonts are embedded in the built HTML.
 
+## Gameplay counts
+
+The live Cloudflare game sends batches of fixed action names to its own Worker. Each action counts once per page load. Reloads can count again. The game skips these requests on other hosts, offline copies, and browsers signaling Global Privacy Control or Do Not Track. Use **Pause → Share anonymous gameplay counts** to turn them off. This setting is separate from the Cloudflare Web Analytics page-view beacon.
+
+The Worker saves only the Pacific date, action and total in the `GAMEPLAY` D1 binding. Wrangler provisions the database on first deploy. The report shows the last 30 days. Counts can be affected by blocked requests, midnight boundaries or synthetic traffic. A copied link and a visit through a challenge link are separate actions. The report cannot identify players or connect a particular invite to a visitor.
+
+### Owner access
+
+Open `~/.local/share/baja-or-bust/analytics/Gameplay.html` in a browser. Keep this file and `reader.key` private. The generated HTML includes a read-only credential. Only the SHA-256 digest belongs in the repository. The report template and Worker stay outside the public assets directory.
+
+Run `node analytics/build-report.mjs` on the owner's machine to rebuild the viewer. If the key is lost or exposed, run `node analytics/build-report.mjs --rotate` and redeploy the updated `worker/reader.json` to invalidate the old copy. If using the optional `REPORT_SHA256` override, update that digest as well.
 
 ## Route and data
 

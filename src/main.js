@@ -1,6 +1,7 @@
 import './style.css'
 import './field.css'
 import './guide.css'
+import { createActivity } from './activity.js'
 import { createControls, bindTouchControls } from './controls.js'
 import { origin, approach, kilometerEnd } from './geography.js'
 import { driveStamp, stamps, instruction, nextStamp } from './passport.js'
@@ -65,7 +66,9 @@ function write(key, data) {
     return false
   }
 }
+const activity = createActivity(window, read('baja.statsOff', false))
 const guideKey = 'baja.guide.1'
+let guideVisible = false, friendGhost = false
 let lesson = '', savedTrip = null
 function load() {
   const saved = read(saveKey, {})
@@ -162,6 +165,7 @@ function honk() {
   const now = performance.now()
   if (now - lastHonk < 740) return
   lastHonk = now
+  activity.mark('horn')
   const reply = view.greet(p.s)
   audio.honk(reply)
   if (!hinted) dismissHornHint()
@@ -222,6 +226,8 @@ function startGuide(replay = false) {
   resume()
 }
 function endGuide() {
+  if (guideVisible && lesson !== 'share') activity.mark('guide_skip')
+  guideVisible = false
   write(guideKey,true)
   lesson = ''
   el('lesson').hidden = true
@@ -239,6 +245,7 @@ function stages(n) {
   return '<div class="guide-stages">'+[1,2,3].map(i=>'<i class="'+(i<=n?'on':'')+'"></i>').join('')+'</div>'
 }
 function trailLesson(score) {
+  activity.mark('guide_road')
   park(p)
   save()
   lesson = 'trail'
@@ -250,6 +257,8 @@ function trailLesson(score) {
     button('learnshare','Skip to sharing')+button('skipguide','Back to the drive'),false)
 }
 function shareLesson(hit) {
+  activity.mark('guide_share')
+  if (hit) activity.mark('guide_hit')
   lesson = 'share'
   sheet('graduate','Race a friend',icon('flag')+'Quick start · 3 / 3',
     stages(3)+(hit?'<div class="guide-badge">First trail gate cleared!</div>':'')+
@@ -300,6 +309,7 @@ function pause() {
       button('recover', 'Return to the road', p.date ? '+3 seconds' : '') +
       (!p.date ? button('assist', 'Steering assist', p.manual ? 'Light' : 'Standard') : '') +
       button('help', 'Driving controls') +
+      (activity.available ? button('stats', 'Share anonymous gameplay counts', activity.enabled ? 'On' : 'Off') : '') +
       (!p.date ? button('reset', 'Start a new trip') : ''),
   )
 }
@@ -477,6 +487,7 @@ function resolve(action) {
 }
 // Opening a shared Jeep link previews the rig without writing to the player's garage.
 function showJeep() {
+  activity.mark('jeep_preview')
   sheet('paint', wrangler.name, icon('jeep') + 'Free rig · Drag to rotate',
     `<p>${wrangler.perk}</p>` +
     button('drivejeep', 'Drive the Jeep', p.atStop ? 'Back to camp' : 'Road trip', true, false, 'jeep') +
@@ -555,6 +566,8 @@ function crawl(standalone=false, training=false, practiceRig){
   }
   mini=crawlSession({renderer:view.renderer,rigId:activeRig(p).id,gear:p.career?.gear||[],paintIndex:p.career?.paint||0,tires:equipped(p,'tires'),cue,done:r=>{
     if (training) return shareLesson(r.hits>0)
+    activity.mark('crawl_finish')
+    if (r.hits === r.totalGates) activity.mark('crawl_clean')
     const note=reward(p,'crawl',r)
     p.score+=r.score
     if(!p.practice){
@@ -597,7 +610,8 @@ function surf(){
   fullScreen('surf',`<div class="field-title"><div class="tag">${icon('wave')} ${conditions.spot} · ${conditions.height} m</div><h1 id="ride-score">0 pts</h1><span id="ride-stats"></span><div class="surf-chain" id="ride-chain"></div></div>
     <div class="field-bottom"><div class="field-hint" id="ride-tip"></div>${surfControls()}</div>`)
   cue('splash')
-  mini=surfSession({renderer:view.renderer,cue,conditions,done:r=>{
+  mini=surfSession({renderer:view.renderer,cue,conditions,onPaddle:()=>activity.play('surf_start'),done:r=>{
+    activity.mark('surf_finish')
     surfTube=0
     const note=reward(p,'ride',r)
     p.score+=r.score
@@ -611,7 +625,8 @@ function surf(){
 function cook(recipe='fish'){
   if(!p.practice&&p.meals<1)return
   fullScreen('cook','<div id="kitchen"></div>')
-  mini=kitchenSession({root:el('kitchen'),cue,recipe,upgraded:equipped(p,'pan'),allowShrimp:knowsShrimp(p),done:r=>{
+  mini=kitchenSession({root:el('kitchen'),cue,recipe,upgraded:equipped(p,'pan'),allowShrimp:knowsShrimp(p),onCook:()=>activity.play('cook_start'),done:r=>{
+    activity.mark('cook_finish')
     const note=reward(p,'cook',r)
     const bonus=Math.round(14+r.quality*.28)+(r.energyBonus||0)
     if(!p.practice)p.meals--
@@ -630,8 +645,10 @@ function pitch(){
     button('close','Back to camp'))
 }
 function sleep(sheltered){
+  activity.play('camp_start')
   fullScreen('overnight','<section id="camp-game"></section>')
   mini=campingSession({root:el('camp-game'),wind:forecast(p).wind,day:p.day,stop:p.stop,sheltered,cue,done:r=>{
+    activity.mark('camp_finish')
     const note=reward(p,'night',r)
     p.solved.push('sleep'+p.stop)
     p.day++;p.clock=r.early?390:660
@@ -645,7 +662,7 @@ function lastLight(friend = null) {
   if (lesson) endGuide()
   switchState('light')
   mini = lastLightSession({
-    panel, view, button, cue, clear: clearKeys, read, write, friend,
+    panel, view, button, cue, clear: clearKeys, read, write, friend, activity,
     exit() {
       view.markGates(stamps)
       view.reset(p)
@@ -743,7 +760,8 @@ function race() {
   samples = []
   const friendPts = decode(friendReplay)
   const ownPts = decode(read('baja.ghost.' + p.date, ''))
-  if (friendPts.length) {
+  friendGhost = friendPts.length > 0
+  if (friendGhost) {
     opponent = friendPts
     ghostLabel = friendName || 'Friend'
   } else if (ownPts.length) {
@@ -809,14 +827,21 @@ function finish() {
 
 const actions = {
   close: home,
+  stats() {
+    activity.setEnabled(!activity.enabled)
+    write('baja.statsOff', !activity.enabled)
+    pause()
+  },
   jeep: showJeep,
   drivejeep() {
     if (!selectOrUnlockRig(p, wrangler.id)) return
+    activity.mark('jeep_take')
     save()
     cue('success')
     home()
   },
   trailjeep() {
+    activity.mark('jeep_trail')
     if (lesson) endGuide()
     crawl(true, false, wrangler.id)
   },
@@ -851,6 +876,7 @@ const actions = {
     const text=tripShareText(p)
     try{
       await navigator.clipboard.writeText(text)
+      activity.mark('recap')
       toast('Trip recap copied!')
     }catch{
       window.prompt('Copy your Baja or Bust card for X',text)
@@ -858,8 +884,8 @@ const actions = {
   },
   crawllow:()=>mini?.toggleLow?.(),
   crawlcam:()=>{const name=mini?.toggleCam?.();if(name&&el('crawl-cam'))el('crawl-cam').textContent=name+' (C)'},
-  crawlwinch:()=>mini?.recover?.(),
-  takejob(){if(acceptJob(p)){cue('pickup');camp('Delivery accepted — '+p.job.cargo+' loaded for '+stops[p.job.destination].name+'.')}},
+  crawlwinch:()=>{ if (lesson !== 'crawl') activity.mark('crawl_winch'); mini?.recover?.() },
+  takejob(){if(acceptJob(p)){activity.mark('job');cue('pickup');camp('Delivery accepted — '+p.job.cargo+' loaded for '+stops[p.job.destination].name+'.')}},
   journal,goals:()=>journal(),records:()=>journal('records'),gear:()=>journal('gear'),rig:()=>journal('rig'),paint:()=>journal('paint'),
   cook:()=>cook('fish'),fish:()=>cook('fish'),shrimp:()=>cook('shrimp'),
   sleep:pitch,hollow:()=>sleep(true),bluff:()=>sleep(false),
@@ -880,6 +906,7 @@ const actions = {
     const text = crawlChallengeText({ date: today, score, hits, name: driverName(), rig: activeRig(p).name })
     try {
       await navigator.clipboard.writeText(text)
+      activity.shared('crawl')
       toast('4×4 challenge link copied!')
     } catch {
       window.prompt('Copy your Misión Santa María 4×4 challenge', text)
@@ -943,6 +970,7 @@ const actions = {
   photo() {
     view.render(p, 0, state, input)
     postcard(canvas, p)
+    activity.mark('postcard')
     toast('Postcard ready')
   },
   invite() {
@@ -973,6 +1001,7 @@ const actions = {
     const text = challengeText(p.date ? p : { date }, best(), ghost, driverName())
     try {
       await navigator.clipboard.writeText(text)
+      activity.shared('sprint')
       toast('Ghost challenge copied · Send to a friend')
       const label = panel.querySelector('[data-action="share"] span')
       if (label) label.textContent = 'Copied! Send to a friend'
@@ -1015,6 +1044,7 @@ const actions = {
   radio() {
     if (!muted && !audio.enabled) audio.setEnabled(true)
     const st = audio.cycleStation()
+    if (st.id !== 'off') activity.mark('radio_' + st.id)
     radioLabel()
     toast('📻 ' + st.label)
   },
@@ -1059,7 +1089,7 @@ for (const [id, name] of Object.entries({
   el(id).onclick = () => act(name)
 panel.addEventListener('click', (e) => {
   const item=e.target.closest('[data-buy]')
-  if(item&&purchase(p,item.dataset.buy)){save();cue('success');journal('gear');return}
+  if(item&&purchase(p,item.dataset.buy)){activity.mark('gear');save();cue('success');journal('gear');return}
   const rigBtn=e.target.closest('[data-rig]')
   if(rigBtn&&selectOrUnlockRig(p,rigBtn.dataset.rig)){save();cue('success');journal('rig');return}
   const swatch=e.target.closest('[data-paint]')
@@ -1175,11 +1205,13 @@ function event(code) {
     audio.cue('cow')
     incident('cow')
   } else if (code === 'stop') {
+    activity.mark('stop_' + p.stop)
     audio.cue('success')
     const jobNote = settleJob(p)
     const note = reward(p,'arrival')
     camp([jobNote, note].filter(Boolean).join(' · '))
   } else if (code === 'finish') {
+    activity.mark(p.date ? 'sprint_finish' : 'stop_' + p.stop)
     if (!p.date){p.score+=200;settleJob(p);reward(p,'arrival')}
     audio.cue('success')
     finish()
@@ -1206,7 +1238,18 @@ function loop(now) {
       const touch = matchMedia('(any-pointer: coarse)').matches
       greeting(touch ? 'Tap the road to honk' : 'Press B to honk at a driver', 3800)
     }
+    if (lesson === 'road' && !guideVisible) {
+      activity.mark('guide_open')
+      guideVisible = true
+    }
+    if (!p.date && !p.practice && Math.abs(p.speed) > 1) {
+      activity.driving(dt, p.career.rig || 'sprinter', isNight(p))
+    }
     if (p.date && (started || input.forward)) {
+      if (!started) {
+        activity.play('sprint_start')
+        if (friendGhost) activity.mark('ghost_friend')
+      }
       started = true
       p.elapsed += elapsed
       record(samples, p)
@@ -1251,6 +1294,7 @@ function loop(now) {
       if(el('ride-chain'))el('ride-chain').textContent=status.chain||''
       surfTube=status.tube||0
     }else if(state==='crawl'&&status){
+      activity.crawling(status.distance, status.gate, lesson === 'crawl', p.career.rig || 'sprinter')
       if (lesson==='crawl' && status.gate) {
         if(status.hits) shareLesson(true)
         else trailLesson(null)
@@ -1311,20 +1355,29 @@ recordStreak(p, dayCode())
 radioLabel()
 soundIcon()
 const lightTarget = lightFromQuery(params)
-if (lightTarget) lastLight(lightTarget)
+activity.mark('ready')
+if (lightTarget) {
+  activity.mark('link_light')
+  lastLight(lightTarget)
+}
 else {
   view.markGates(stamps)
   view.reset(p)
   if (challenge) {
+    activity.mark('link_sprint')
     // A direct ghost link never needs to park or resave the loaded trip.
     sprintOrigin = p
     daily()
   } else if (crawlChallenge) {
+    activity.mark('link_crawl')
     compete('crawl')
   } else {
     home()
     if (!read(guideKey, false) && p.s===origin && state==='drive') startGuide()
-    if (params.get('rig') === wrangler.id && (state === 'drive' || state === 'camp')) showJeep()
+    if (params.get('rig') === wrangler.id && (state === 'drive' || state === 'camp')) {
+      activity.mark('jeep_link')
+      showJeep()
+    }
     if (params.has('ll')) toast('Invalid Last Light challenge')
   }
 }
